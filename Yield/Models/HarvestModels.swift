@@ -43,6 +43,11 @@ struct HarvestTimeEntry: Codable, Identifiable {
     /// as `isLocked` (older fixtures, defensive decoding).
     /// Replaces the deprecated `is_closed` field.
     let approvalStatus: String?
+    /// True once the entry's day has been submitted or approved —
+    /// Harvest won't let it be changed until it's withdrawn.
+    var isSubmitted: Bool {
+        approvalStatus == "submitted" || approvalStatus == "approved"
+    }
     /// ISO-8601 timestamp of when the currently-running timer was last
     /// started by the user. Non-nil iff `isRunning` is true.
     let timerStartedAt: String?

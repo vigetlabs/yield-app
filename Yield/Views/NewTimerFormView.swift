@@ -101,6 +101,10 @@ struct NewTimerFormView: View {
     private var isTimerMove: Bool { timerMove != nil }
     private var isSpentDateToday: Bool { Calendar.current.isDateInToday(spentDate) }
     private var spentDateString: String { DateHelpers.dateFormatter.string(from: spentDate) }
+    /// The chosen day is submitted in Harvest, which won't take new time
+    /// on it. Only reachable when today is the submitted day — the date
+    /// menu won't offer any other.
+    private var isSpentDateLocked: Bool { !isEditing && viewModel.isDayLocked(spentDateString) }
 
     /// "Mon, Apr 21" — used when the spent date isn't today.
     private static let headerDateFormatter: DateFormatter = {
@@ -149,6 +153,7 @@ struct NewTimerFormView: View {
         } else {
             Menu {
                 ForEach(currentWeekDays, id: \.self) { day in
+                    let isLocked = viewModel.isDayLocked(DateHelpers.dateFormatter.string(from: day))
                     Button {
                         spentDate = day
                         refreshDuplicateConfirm()
@@ -156,16 +161,25 @@ struct NewTimerFormView: View {
                         let isSelected = Calendar.current.isDate(day, inSameDayAs: spentDate)
                         if isSelected {
                             Label(dateLabel(for: day), systemImage: "checkmark")
+                        } else if isLocked {
+                            Label(dateLabel(for: day), systemImage: "lock.fill")
                         } else {
                             Text(dateLabel(for: day))
                         }
                     }
+                    .disabled(isLocked)
                 }
             } label: {
                 HStack(spacing: 4) {
                     Text(dateLabel(for: spentDate))
                         .font(YieldFonts.titleMedium)
                         .foregroundStyle(YieldColors.textPrimary)
+                    if isSpentDateLocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(YieldColors.textSecondary)
+                            .help("Submitted in Harvest — pick another day")
+                    }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(YieldColors.textSecondary)
@@ -188,7 +202,7 @@ struct NewTimerFormView: View {
     }
 
     private var canStart: Bool {
-        selectedProjectId != nil && selectedTaskId != nil
+        selectedProjectId != nil && selectedTaskId != nil && !isSpentDateLocked
     }
 
     /// Existing entries for the currently selected project + task on the

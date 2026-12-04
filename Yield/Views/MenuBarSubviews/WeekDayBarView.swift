@@ -65,7 +65,7 @@ struct WeekDayBarView: View {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 7))
                                 .foregroundStyle(YieldColors.textSecondary)
-                                .help("This week has been submitted in Harvest")
+                                .help("This day has been submitted in Harvest")
                         }
                     }
 

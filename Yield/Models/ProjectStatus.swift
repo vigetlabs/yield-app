@@ -17,6 +17,9 @@ struct TimeEntryInfo: Identifiable {
     /// Harvest's `timer_started_at`. Non-nil iff the entry is running.
     /// Drives the "Started at HH:MM" hover info on the banner.
     let timerStartedAt: Date?
+    /// Submitted or approved in Harvest: shown, but not editable,
+    /// deletable, movable or restartable.
+    var isLocked: Bool = false
 }
 
 struct ProjectStatus: Identifiable {

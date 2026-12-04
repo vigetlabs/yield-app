@@ -848,6 +848,13 @@ struct TaskEntryRowView: View {
                             .foregroundStyle(YieldColors.greenAccent)
                     }
 
+                    if entry.isLocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(YieldColors.textSecondary)
+                            .help("Submitted in Harvest, so it can’t be changed")
+                    }
+
                     Text(formatHoursMinutes(entry.hours))
                         .font(YieldFonts.monoXS)
                         .foregroundStyle(entry.isRunning ? YieldColors.greenAccent : YieldColors.textSecondary)
@@ -887,12 +894,13 @@ struct TaskEntryRowView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
-                guard !isHarvestDown, !isReadOnly else { return }
+                guard !isHarvestDown, !isReadOnly, !entry.isLocked else { return }
                 onEditEntry?()
             }
 
-            // Play/stop button (only for today's entries, hidden when read-only)
-            if isToday && !isReadOnly {
+            // Play/stop button (only for today's entries, hidden when
+            // read-only or submitted)
+            if isToday && !isReadOnly && !entry.isLocked {
                 // Move Time reveal, ahead of the play/stop control — the
                 // same zone-before-controls order the banner uses, so
                 // revealing it never shifts the control the cursor is
@@ -952,6 +960,12 @@ struct TaskEntryRowView: View {
                 ))
                 .disabledWhenHarvestDown(isHarvestDown)
                 .padding(.leading, 8)
+            } else if isToday && !isReadOnly {
+                // Submitted today: nothing to restart or move. Compact
+                // keeps the play button's slot so the columns line up.
+                Color.clear
+                    .frame(width: compact ? 20 : 0, height: 0)
+                    .padding(.leading, compact ? 8 : 0)
             } else if !isReadOnly {
                 // Past-day entry in the current week: quick-start that
                 // copies project + task + note onto a fresh, immediately-
@@ -1024,27 +1038,33 @@ struct TaskEntryRowView: View {
                     .disabled(isHarvestDown)
                     Divider()
                 }
-                Button {
-                    onEditEntry?()
-                } label: {
-                    Label("Edit Timer", systemImage: "pencil")
-                }
-                .disabled(isHarvestDown)
-                // Banner order: Edit, Move, Delete.
-                if isToday {
+                if entry.isLocked {
+                    // Says why Edit, Move and Delete are missing.
+                    Label("Submitted in Harvest", systemImage: "lock.fill")
+                        .disabled(true)
+                } else {
                     Button {
-                        onMoveTime?()
+                        onEditEntry?()
                     } label: {
-                        Label("Move Time…", systemImage: "arrow.turn.up.right")
+                        Label("Edit Timer", systemImage: "pencil")
+                    }
+                    .disabled(isHarvestDown)
+                    // Banner order: Edit, Move, Delete.
+                    if isToday {
+                        Button {
+                            onMoveTime?()
+                        } label: {
+                            Label("Move Time…", systemImage: "arrow.turn.up.right")
+                        }
+                        .disabled(isHarvestDown)
+                    }
+                    Button(role: .destructive) {
+                        onDeleteEntry?()
+                    } label: {
+                        Label("Delete Timer", systemImage: "trash")
                     }
                     .disabled(isHarvestDown)
                 }
-                Button(role: .destructive) {
-                    onDeleteEntry?()
-                } label: {
-                    Label("Delete Timer", systemImage: "trash")
-                }
-                .disabled(isHarvestDown)
             }
         }
         .overlay(alignment: .bottom) {

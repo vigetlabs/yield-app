@@ -50,7 +50,7 @@ Unzip, drag Yield to your Applications folder, and launch — it'll take root in
 - 💤 **Idle detection** — when you've been away with a timer running, Yield opens an alert window with options to continue, stop, keep the time, or move the idle minutes to a different timer. (Set the threshold in Settings.)
 - 🔔 **Budget notifications** — nudges you when you hit your booked target on a project so you know when to move on. If macOS notifications are turned off for Yield, Settings says so and links to the right pane.
 - 🚧 **Outage awareness** — when Harvest or Forecast stops responding, a banner names the service and checks Harvest's status page for you: a confirmed incident shows its name and a link, and if the status page reports nothing wrong, Yield says so, which points to your own connection or sign-in. Timer controls switch off until Harvest is back, and the colored menu bar styles dim so you know the numbers may be stale.
-- 🔒 **Locked weeks** — when Harvest has locked a past week from edits, a small lock icon appears next to each weekday in the header strip so you know the week is read-only.
+- 🔒 **Locked days** — when you've submitted time in Harvest, a small lock icon appears next to each submitted weekday in the header strip so you know it's read-only. Submit just part of a week (Harvest lets you pick a custom range) and only those days are marked; empty days inside the range are marked too, and so is the weekend after a submitted Friday. Submitted time is read-only in Yield too: its entries carry a small lock and lose Edit, Move, Delete and restart (Continue today still works), and the new-entry form won't pick a submitted day.
 
 **Polish**
 

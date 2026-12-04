@@ -60,11 +60,9 @@ final class TimeComparisonViewModel {
         let dayLabel: String    // "Mon", "Tue", etc.
         let hours: Double
         let isToday: Bool
-        /// True when any entry in the displayed week is locked in
-        /// Harvest. Lock state is week-granular — a single locked
-        /// entry marks every day of the week (including untracked
-        /// days) so the user sees the whole locked period at a
-        /// glance. Drives the lock icon in the weekday strip.
+        /// True when Harvest has this day submitted or approved —
+        /// see `SubmittedDays` for how empty days are judged. Drives
+        /// the lock icon in the weekday strip.
         let isLocked: Bool
     }
 
@@ -1816,7 +1814,7 @@ final class TimeComparisonViewModel {
                 sourceTaskName: entry.taskName,
                 sourceWasRunning: true
             )
-        } else if let paused = pausedState {
+        } else if let paused = pausedState, !refuseIfLocked(paused.entryId) {
             let entry = projectStatuses
                 .flatMap(\.timeEntries)
                 .first(where: { $0.id == paused.entryId })
@@ -1838,6 +1836,7 @@ final class TimeComparisonViewModel {
     /// running source is restarted after, exactly as from the banner.
     @MainActor
     func startTimerMove(from entry: TimeEntryInfo) {
+        guard !entry.isLocked else { return }
         let project = projectStatuses.first(where: { $0.harvestProjectId == entry.harvestProjectId })
         pendingTimerMove = PendingTimerMove(
             sourceEntryId: entry.id,
@@ -2791,7 +2790,8 @@ final class TimeComparisonViewModel {
                 date: entry.spentDate,
                 isRunning: entry.isRunning,
                 notes: entry.notes,
-                timerStartedAt: startedAt
+                timerStartedAt: startedAt,
+                isLocked: entry.isSubmitted
             )
         }.sorted { a, b in
             // Newest day first so today's entries sit at the top of the
@@ -3033,7 +3033,7 @@ final class TimeComparisonViewModel {
     /// Delete a time entry
     @MainActor
     func deleteTimeEntry(entryId: Int) async {
-        guard let (harvestService, _) = makeServices() else { return }
+        guard !refuseIfLocked(entryId), let (harvestService, _) = makeServices() else { return }
 
         do {
             // Suppress the timer-change HUD if we're deleting the
@@ -3052,7 +3052,7 @@ final class TimeComparisonViewModel {
     /// Update an existing time entry's project, task, hours, and/or notes
     @MainActor
     func updateExistingEntry(entryId: Int, projectId: Int, taskId: Int, hours: Double, notes: String) async {
-        guard let (harvestService, _) = makeServices() else { return }
+        guard !refuseIfLocked(entryId), let (harvestService, _) = makeServices() else { return }
 
         do {
             _ = try await harvestService.updateTimeEntry(
@@ -3066,6 +3066,29 @@ final class TimeComparisonViewModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Submitted or approved in Harvest — the entry-changing actions
+    /// above refuse it. The UI already hides them; this is the backstop.
+    func isEntryLocked(_ entryId: Int) -> Bool {
+        projectStatuses.contains { project in
+            project.timeEntries.contains { $0.id == entryId && $0.isLocked }
+        }
+    }
+
+    /// Whether a day of the current week (`yyyy-MM-dd`) is submitted
+    /// in Harvest, so no time can be added to it.
+    func isDayLocked(_ date: String) -> Bool {
+        dailyHours.first { $0.id == date }?.isLocked ?? false
+    }
+
+    /// True, with an error shown, when the entry is locked. For the
+    /// paths the UI can still reach — the banner's paused timer, say,
+    /// when today was submitted after pausing.
+    private func refuseIfLocked(_ entryId: Int) -> Bool {
+        guard isEntryLocked(entryId) else { return false }
+        errorMessage = "That time is submitted in Harvest, so it can’t be changed."
+        return true
     }
 
     @MainActor
@@ -3110,7 +3133,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     func resumeTimer() async {
-        guard let paused = pausedState,
+        guard let paused = pausedState, !refuseIfLocked(paused.entryId),
               let (harvestService, _) = makeServices() else { return }
 
 
@@ -3155,7 +3178,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     func toggleEntryTimer(entryId: Int, isRunning: Bool) async {
-        guard let (harvestService, _) = makeServices() else { return }
+        guard !refuseIfLocked(entryId), let (harvestService, _) = makeServices() else { return }
         markUserTimerMutation(expecting: isRunning ? nil : entryId, via: isRunning ? [] : [nil])
         if !isRunning { pausedState = nil }
 
@@ -3605,30 +3628,23 @@ final class TimeComparisonViewModel {
             totalTodayLogged = statuses.reduce(0) { $0 + $1.todayHours }
 
             // Build daily hours breakdown (Mon–Sun). Lock state is
-            // week-granular: Harvest submits an entire timesheet at
-            // once, so if any entry in the visible week has been
-            // submitted or approved, the whole week is locked from
-            // edits — including empty weekend days the user didn't
-            // track. We key off `approvalStatus` rather than the
-            // looser `isLocked` (which also fires for invoiced
-            // entries on closed projects, leading to false positives
-            // on the current week).
+            // per day: Harvest submits a chosen range, not always the
+            // whole week (see `SubmittedDays`).
             var hoursByDate: [String: Double] = [:]
             for entry in entries {
                 hoursByDate[entry.spentDate, default: 0] += entry.hours
             }
-            let weekIsSubmitted = entries.contains { entry in
-                entry.approvalStatus == "submitted" || entry.approvalStatus == "approved"
-            }
             let calendar = Calendar.current
             let dayLabels = DateHelpers.weekdayLabels
-            dailyHours = DateHelpers.weekDays(starting: weekBounds.start).enumerated().map { i, day in
+            let weekDays = DateHelpers.weekDays(starting: weekBounds.start)
+            let lockedDays = SubmittedDays.locked(weekDays: weekDays.map(\.str), entries: entries)
+            dailyHours = weekDays.enumerated().map { i, day in
                 DayHours(
                     id: day.str,
                     dayLabel: dayLabels[i],
                     hours: hoursByDate[day.str] ?? 0,
                     isToday: calendar.isDateInToday(day.date),
-                    isLocked: weekIsSubmitted
+                    isLocked: lockedDays.contains(day.str)
                 )
             }
 
@@ -4054,13 +4070,7 @@ final class TimeComparisonViewModel {
                 hoursByDate[entry.spentDate, default: 0] += entry.hours
             }
         }
-        // See applyRefreshedData: lock state is week-granular,
-        // derived from `approvalStatus` so weekend days without
-        // entries still inherit the lock icon when the timesheet
-        // was submitted.
-        let weekIsSubmitted = entries.contains { entry in
-            entry.approvalStatus == "submitted" || entry.approvalStatus == "approved"
-        }
+        let lockedDays = SubmittedDays.locked(weekDays: weekDays.map(\.str), entries: entries)
         var dailyHours: [DayHours] = []
         for (i, day) in weekDays.enumerated() {
             dailyHours.append(DayHours(
@@ -4068,7 +4078,7 @@ final class TimeComparisonViewModel {
                 dayLabel: dayLabels[i],
                 hours: hoursByDate[day.str] ?? 0,
                 isToday: calendar.isDateInToday(day.date),
-                isLocked: weekIsSubmitted
+                isLocked: lockedDays.contains(day.str)
             ))
         }
 
