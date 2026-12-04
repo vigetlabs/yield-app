@@ -3,6 +3,23 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.8.2</title>
+      <sparkle:version>72</sparkle:version>
+      <sparkle:shortVersionString>1.8.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Locks follow the days you submitted.</strong> Harvest now lets you submit part of a week, such as the Monday that closes out a month. Yield used to put a lock on every day once any of it was submitted; now only the submitted days get one. Empty days inside the range you submitted are locked too, and so is the weekend after a submitted Friday.</li>
+          <li><strong>Submitted time is read-only.</strong> Entries on a submitted day show a small lock, and Edit, Move, Delete and restart are gone from them, since Harvest won't accept the change anyway. <em>Continue today</em> still works. The new entry form won't let you pick a submitted day.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.8.2/Yield-1.8.2.zip"
+        sparkle:edSignature="2KS6aVqg/gBEKe/foTerHBb3l5wYWaxaQ22+n3lAjrk69aRLLJ7GuR8K0azMCgvz8oHRyXnmu8mABdoEUvQZDw=="
+        length="3664711"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.8.1</title>
       <sparkle:version>71</sparkle:version>
       <sparkle:shortVersionString>1.8.1</sparkle:shortVersionString>
