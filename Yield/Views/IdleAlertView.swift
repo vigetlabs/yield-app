@@ -14,7 +14,7 @@ struct IdleAlertView: View {
     private func idleContent(alert: TimeComparisonViewModel.IdleAlertState) -> some View {
         let minutes = alert.currentIdleMinutes
         let label = Self.idleDurationLabel(minutes: minutes)
-        let refreshed = ThemeStore.shared.theme.usesRefreshedLayout
+        let kit = ThemeStore.shared.theme.usesKitStyle
 
         return VStack(spacing: 0) {
             // Header
@@ -44,7 +44,7 @@ struct IdleAlertView: View {
                 idleActionButton(
                     title: "Continue Timing",
                     subtitle: "Remove \(label) of idle time",
-                    icon: refreshed ? "play" : "play.fill"
+                    icon: kit ? "play" : "play.fill"
                 ) {
                     Task { await viewModel.idleContinueAndRemoveTime() }
                     MenuBarStatusItem.closePanel()
@@ -52,13 +52,13 @@ struct IdleAlertView: View {
 
                 Divider()
                     .background(YieldColors.border)
-                    .padding(.leading, refreshed ? 16 + 3 : 16)
+                    .padding(.leading, kit ? 16 + 3 : 16)
                     .padding(.trailing, 16)
 
                 idleActionButton(
                     title: "Stop Timer",
                     subtitle: "Remove \(label) of idle time",
-                    icon: refreshed ? "stop" : "stop.fill"
+                    icon: kit ? "stop" : "stop.fill"
                 ) {
                     Task { await viewModel.idleStopAndRemoveTime() }
                     MenuBarStatusItem.closePanel()
@@ -66,7 +66,7 @@ struct IdleAlertView: View {
 
                 Divider()
                     .background(YieldColors.border)
-                    .padding(.leading, refreshed ? 16 + 3 : 16)
+                    .padding(.leading, kit ? 16 + 3 : 16)
                     .padding(.trailing, 16)
 
                 idleActionButton(
@@ -79,7 +79,7 @@ struct IdleAlertView: View {
 
                 Divider()
                     .background(YieldColors.border)
-                    .padding(.leading, refreshed ? 16 + 3 : 16)
+                    .padding(.leading, kit ? 16 + 3 : 16)
                     .padding(.trailing, 16)
 
                 idleActionButton(
@@ -102,7 +102,7 @@ struct IdleAlertView: View {
             .padding(.vertical, 8)
         }
         .background {
-            if refreshed {
+            if kit {
                 // System has no gradients; the panel colour, with the
                 // orange glyph as the cue.
                 YieldColors.background
@@ -158,33 +158,33 @@ private struct IdleActionButtonView: View {
     let action: () -> Void
     @State private var isHovered = false
 
-    private var refreshed: Bool { ThemeStore.shared.theme.usesRefreshedLayout }
+    private var kit: Bool { ThemeStore.shared.theme.usesKitStyle }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: refreshed ? 13 : 11, weight: refreshed ? .semibold : .regular))
+                    .font(.system(size: kit ? 13 : 11, weight: kit ? .semibold : .regular))
                     .foregroundStyle(isSecondary ? YieldColors.textSecondary : YieldColors.yellowAccent)
-                    .frame(width: refreshed ? 20 : 18)
+                    .frame(width: kit ? 20 : 18)
 
-                VStack(alignment: .leading, spacing: refreshed ? 2 : 1) {
+                VStack(alignment: .leading, spacing: kit ? 2 : 1) {
                     Text(title)
-                        .font(refreshed ? YieldFonts.titleMedium : YieldFonts.label(12, weight: .semibold))
+                        .font(kit ? YieldFonts.titleMedium : YieldFonts.label(12, weight: .semibold))
                         .foregroundStyle(isSecondary ? YieldColors.textSecondary : YieldColors.textPrimary)
 
                     Text(subtitle)
-                        .font(refreshed ? YieldFonts.rowSubtitle : YieldFonts.label(10))
+                        .font(kit ? YieldFonts.rowSubtitle : YieldFonts.label(10))
                         .foregroundStyle(YieldColors.textSecondary)
                 }
 
                 Spacer()
             }
             // System: the list's margins and its row hover.
-            .padding(.leading, refreshed ? 16 + 3 : 20)
-            .padding(.trailing, refreshed ? 16 : 20)
+            .padding(.leading, kit ? 16 + 3 : 20)
+            .padding(.trailing, kit ? 16 : 20)
             .padding(.vertical, 12)
-            .background(isHovered ? (refreshed ? YieldColors.rowHover : YieldColors.surfaceDefault) : Color.clear)
+            .background(isHovered ? (kit ? YieldColors.rowHover : YieldColors.surfaceDefault) : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -93,7 +93,7 @@ struct CalendarEventPickerView: View {
 
     @ViewBuilder
     private var header: some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             // System: the same title bar Settings has.
             SubpageTitleBar(title: "Today's events", onBack: onCancel)
         } else {

@@ -6,7 +6,7 @@ struct MenuBarFooterView: View {
 
     var body: some View {
         HStack {
-            if ThemeStore.shared.theme.usesRefreshedLayout {
+            if ThemeStore.shared.theme.usesKitStyle {
                 // System: the same round, padded button the header uses.
                 // The bare 11pt glyph was a small target beside them.
                 HeaderIconButton(systemImage: "ladybug.fill", help: "Report a bug") {
@@ -27,7 +27,7 @@ struct MenuBarFooterView: View {
 
             Spacer()
 
-            if ThemeStore.shared.theme.usesRefreshedLayout {
+            if ThemeStore.shared.theme.usesKitStyle {
                 // System: the gear as a round, padded button matching
                 // the header's, with the menu's own chrome hidden.
                 Menu {

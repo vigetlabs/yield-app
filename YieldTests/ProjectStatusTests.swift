@@ -4,7 +4,6 @@ import XCTest
 /// Covers the pure computed properties on `ProjectStatus`:
 /// - `status` (under / onTrack / over) and its threshold logic
 /// - `remainingHours` and `isOver`
-/// - `remainingFormatted`
 /// - `qualifiedName` (instance and static variants)
 /// - `isForecasted`
 final class ProjectStatusTests: XCTestCase {
@@ -99,23 +98,6 @@ final class ProjectStatusTests: XCTestCase {
         XCTAssertFalse(makeProject(booked: 8, logged: 3).isOver)
         XCTAssertFalse(makeProject(booked: 8, logged: 8).isOver, "exactly at booked is not over")
         XCTAssertTrue(makeProject(booked: 8, logged: 9).isOver)
-    }
-
-    // MARK: - remainingFormatted
-
-    func test_remainingFormatted_underReadsRemainingThisWeek() {
-        let p = makeProject(booked: 8, logged: 5.5)  // 2.5h remaining
-        XCTAssertEqual(p.remainingFormatted, "2h 30m remaining this week")
-    }
-
-    func test_remainingFormatted_overReadsOverThisWeek() {
-        let p = makeProject(booked: 8, logged: 10.25)  // 2.25h over
-        XCTAssertEqual(p.remainingFormatted, "2h 15m over this week")
-    }
-
-    func test_remainingFormatted_minutesPad() {
-        let p = makeProject(booked: 8, logged: 7.9167)  // ~5 min remaining
-        XCTAssertEqual(p.remainingFormatted, "0h 05m remaining this week")
     }
 
     // MARK: - qualifiedName

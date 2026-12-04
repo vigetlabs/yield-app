@@ -96,11 +96,10 @@ struct FavoritesCard: View {
         .settingsRowPadding()
     }
 
-    /// "Client — [code] Project". System sets the code in secondary
-    /// ink, as the project list and timer bar do; Editorial keeps the
-    /// whole name at full strength.
+    /// "Client — [code] Project", with the code in secondary ink, as
+    /// the project list and timer bar set it.
     private func favoriteTitle(_ fav: FavoriteEntry) -> Text {
-        guard SettingsStyle.refreshed, let code = fav.projectCode, !code.isEmpty else {
+        guard let code = fav.projectCode, !code.isEmpty else {
             return Text(ProjectStatus.qualifiedName(client: fav.clientName, project: fav.displayName))
                 .foregroundStyle(YieldColors.textPrimary)
         }

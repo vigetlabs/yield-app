@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Section header above a client's projects in the grouped list layout
-/// (System theme): the client name on a tinted band that runs the
-/// width of the panel.
+/// Section header above a client's projects in the grouped list: the
+/// client name on a tinted band that runs the width of the panel.
+/// Editorial sets it the way it always set client names — small,
+/// tracked capitals.
 ///
 /// The band is what makes the list scannable by client; the name on it
 /// is deliberately quiet — secondary ink at medium weight — and the
@@ -23,14 +24,16 @@ struct ClientSectionHeader: View {
     let client: String
 
     var body: some View {
-        Text(client)
+        let kit = ThemeStore.shared.theme.usesKitStyle
+        Text(kit ? client : client.uppercased())
             .font(YieldFonts.sectionHeader)
+            .tracking(kit ? 0 : 0.4)
             .foregroundStyle(YieldColors.textSecondary)
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 3 + 16)
             .padding(.trailing, 16)
-            .padding(.vertical, 8)
+            .padding(.vertical, kit ? 8 : 7)
             .background(YieldColors.sectionBand)
             .overlay(alignment: .bottom) {
                 Rectangle()

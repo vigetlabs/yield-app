@@ -244,7 +244,7 @@ struct MenuBarContentView: View {
                     ServiceWarningBanner(viewModel: viewModel)
                 } else if let error = viewModel.errorMessage {
                     Text(error)
-                        .font(ThemeStore.shared.theme.usesRefreshedLayout ? YieldFonts.rowSubtitle : Font.caption)
+                        .font(ThemeStore.shared.theme.usesKitStyle ? YieldFonts.rowSubtitle : Font.caption)
                         .foregroundStyle(Self.errorColor)
                         .padding(.leading, Self.messageLeading)
                         .padding(.trailing, 16)
@@ -346,31 +346,21 @@ struct MenuBarContentView: View {
                 .padding(.trailing, 16)
                 .padding(.vertical, 16)
         } else {
-            if ThemeStore.shared.theme.usesRefreshedLayout {
-                // Grouped layout: one section header per client, then
-                // its projects. Grouping preserves the view model's order.
-                ForEach(ProjectGrouping.grouped(statuses)) { group in
-                    ClientSectionHeader(client: group.client)
-                    ForEach(group.projects) { project in
-                        projectRow(GroupedRowLayout.self, for: project)
-                            .separatorInset(project.id != group.projects.last?.id)
-                    }
-                }
-            } else {
-                ForEach(statuses) { project in
-                    projectRow(EditorialRowLayout.self, for: project)
+            // Grouped layout: one section header per client, then
+            // its projects. Grouping preserves the view model's order.
+            ForEach(ProjectGrouping.grouped(statuses)) { group in
+                ClientSectionHeader(client: group.client)
+                ForEach(group.projects) { project in
+                    projectRow(for: project)
+                        .separatorInset(project.id != group.projects.last?.id)
                 }
             }
         }
     }
 
     /// A past week's row: read-only, no actions.
-    private func pastWeekRow<Layout: ProjectRowLayout>(
-        _ layout: Layout.Type,
-        for project: ProjectStatus,
-        weekStart: Date?
-    ) -> ProjectRowView<Layout> {
-        ProjectRowView<Layout>(
+    private func pastWeekRow(for project: ProjectStatus, weekStart: Date?) -> ProjectRowView {
+        ProjectRowView(
             project: project,
             effectiveLoggedHours: project.loggedHours,
             visibleEntries: project.timeEntries,
@@ -381,14 +371,10 @@ struct MenuBarContentView: View {
         )
     }
 
-    /// One row of the current-week list. Extracted so the grouped and
-    /// flat layouts share one construction — these closures are the
-    /// row's entire action surface.
-    private func projectRow<Layout: ProjectRowLayout>(
-        _ layout: Layout.Type,
-        for project: ProjectStatus
-    ) -> ProjectRowView<Layout> {
-        ProjectRowView<Layout>(
+    /// One row of the current-week list. These closures are the row's
+    /// entire action surface.
+    private func projectRow(for project: ProjectStatus) -> ProjectRowView {
+        ProjectRowView(
             project: project,
             effectiveLoggedHours: viewModel.effectiveLoggedHours(for: project),
             visibleEntries: viewModel.visibleEntries(for: project),
@@ -471,9 +457,7 @@ struct MenuBarContentView: View {
         )
         // On the chart tab the slot collapses to 0pt so the banner is
         // hidden; everywhere else `maxHeight: nil` lets the banner take
-        // its natural height: ~74pt running, and when idle Editorial's
-        // ~16pt strip or System's full-height idle bar. The
-        // earlier `.infinity` made the slot greedily fill any spare
+        // its natural height, running or idle. The earlier `.infinity` made the slot greedily fill any spare
         // vertical space, inflating the whole panel when content was
         // short.
         .frame(maxHeight: viewModel.selectedTab == .chart ? 0 : nil, alignment: .top)
@@ -554,30 +538,17 @@ struct MenuBarContentView: View {
                 .padding(.vertical, 16)
         } else {
             let weekStart = viewModel.weekSnapshots[viewModel.weekOffset]?.weekStart
-            if viewModel.weekOffset > 0, ThemeStore.shared.theme.usesRefreshedLayout {
-                // System: a future week is grouped under client bands,
-                // like every other week.
-                ForEach(ProjectGrouping.grouped(viewModel.displayedFilteredStatuses)) { group in
-                    ClientSectionHeader(client: group.client)
-                    ForEach(group.projects) { project in
+            // Past and future weeks are grouped under client bands,
+            // like the current one.
+            ForEach(ProjectGrouping.grouped(viewModel.displayedFilteredStatuses)) { group in
+                ClientSectionHeader(client: group.client)
+                ForEach(group.projects) { project in
+                    if viewModel.weekOffset > 0 {
                         LookAheadRowView(project: project, insetRule: project.id != group.projects.last?.id)
-                    }
-                }
-            } else if viewModel.weekOffset > 0 {
-                ForEach(viewModel.displayedFilteredStatuses) { project in
-                    LookAheadRowView(project: project)
-                }
-            } else if ThemeStore.shared.theme.usesRefreshedLayout {
-                ForEach(ProjectGrouping.grouped(viewModel.displayedFilteredStatuses)) { group in
-                    ClientSectionHeader(client: group.client)
-                    ForEach(group.projects) { project in
-                        pastWeekRow(GroupedRowLayout.self, for: project, weekStart: weekStart)
+                    } else {
+                        pastWeekRow(for: project, weekStart: weekStart)
                             .separatorInset(project.id != group.projects.last?.id)
                     }
-                }
-            } else {
-                ForEach(viewModel.displayedFilteredStatuses) { project in
-                    pastWeekRow(EditorialRowLayout.self, for: project, weekStart: weekStart)
                 }
             }
         }
@@ -586,10 +557,8 @@ struct MenuBarContentView: View {
     // MARK: - Messages
 
     /// Left margin for a sentence shown in place of the list (an empty
-    /// state, an error). System: the list's own text margin.
-    private static var messageLeading: CGFloat {
-        ThemeStore.shared.theme.usesRefreshedLayout ? 16 + 3 : 16
-    }
+    /// state, an error): the list's own text margin.
+    private static let messageLeading: CGFloat = 16 + 3
 
     /// Error text.
     private static var errorColor: Color { YieldStatusColors.errorText() }

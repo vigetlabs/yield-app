@@ -138,7 +138,7 @@ struct ScheduleStripView: View {
     /// System draws a meeting in the meeting colour here as everywhere
     /// else. Editorial keeps the accent its day view draws events in.
     private static var pillColor: Color {
-        ThemeStore.shared.theme.usesRefreshedLayout ? YieldStatusColors.meeting : YieldColors.controlAccent
+        ThemeStore.shared.theme.usesKitStyle ? YieldStatusColors.meeting : YieldColors.controlAccent
     }
 
     /// Only today tells what's on (solid) from what's coming (lighter)

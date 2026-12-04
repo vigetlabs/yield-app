@@ -14,7 +14,6 @@ struct TimerBannerView: View {
     var onStartTimer: (() -> Void)? = nil
 
     @State private var colonOn: Bool = true
-    @State private var dotPulse: Bool = false
     /// Measured at first layout via `onGeometryChange`; the initial
     /// value is just a stale-until-measured estimate.
     @State private var contentHeight: CGFloat = 74
@@ -25,19 +24,14 @@ struct TimerBannerView: View {
     /// the ellipsis cross-fades to the Edit / Move / Delete icons.
     @State private var isActionZoneHovered: Bool = false
 
-    /// Editorial's resting strip: 16pt of the banner's gradient with no
-    /// timer in it.
-    private let emptyHeight: CGFloat = 16
-
-    /// System: the bar is always there, at one height. With no timer
-    /// it shows an idle state instead of collapsing, so this place in
-    /// the panel is always occupied and the list below never moves
-    /// when a timer starts or stops.
-    private var isShown: Bool { hasTimer || refreshed }
-
-    /// System theme: the hero layout below. Editorial keeps the banner
-    /// exactly as it shipped.
-    private var refreshed: Bool { ThemeStore.shared.theme.usesRefreshedLayout }
+    /// The bar is always there, at one height. With no timer it shows
+    /// an idle state instead of collapsing, so this place in the panel
+    /// is always occupied and the list below never moves when a timer
+    /// starts or stops.
+    ///
+    /// System draws it flat with round outlined controls; Editorial
+    /// keeps its gradient wash and its square filled controls.
+    private var kit: Bool { ThemeStore.shared.theme.usesKitStyle }
 
     /// Whether a timer is set (active or paused). The view is always
     /// rendered; this drives the slot's expanded vs. strip height and
@@ -128,39 +122,6 @@ struct TimerBannerView: View {
         return notes.replacingOccurrences(of: "\n", with: " · ")
     }
 
-    /// Third banner line: the entry's notes — prefixed with a calendar
-    /// glyph and suffixed with the event's intended length when the
-    /// running timer was started from a calendar event.
-    @ViewBuilder
-    private var detailLine: some View {
-        let source = viewModel.calendarSourceForCurrentTimer
-        if let text = detailLineText(source: source) {
-            HStack(spacing: 4) {
-                if source != nil {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 9))
-                        .foregroundStyle(YieldColors.textSecondary)
-                }
-                Text(text)
-                    .font(YieldFonts.label(10))
-                    .foregroundStyle(YieldColors.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            .help(detailLineTooltip(source: source))
-        }
-    }
-
-    private func detailLineText(source: TimeComparisonViewModel.CalendarSourcedTimer?) -> String? {
-        // Notes lead; a calendar-sourced timer normally carries the
-        // event title as its notes, so the fallback only matters when
-        // the user cleared them.
-        let base = entryNotes ?? source?.eventTitle
-        guard let base else { return nil }
-        guard let source else { return base }
-        return "\(base) · \(source.eventDurationHours.formattedColon) event"
-    }
-
     /// Hover detail: the full (untruncated) notes, plus the event's
     /// scheduled time range when calendar-sourced.
     private func detailLineTooltip(source: TimeComparisonViewModel.CalendarSourcedTimer?) -> String {
@@ -178,10 +139,10 @@ struct TimerBannerView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if refreshed {
+            if kit {
                 // System: a flat wash, like the calendar bars above it.
                 Rectangle().fill(hasTimer ? accentColor.opacity(0.07) : Color.clear)
-            } else {
+            } else if hasTimer {
                 LinearGradient(
                     colors: [gradientColor, Color.clear],
                     startPoint: .leading,
@@ -190,12 +151,7 @@ struct TimerBannerView: View {
             }
 
             timerContent
-                .opacity(isShown ? 1 : 0)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
-                .allowsHitTesting(isShown)
-                // Gesture sits on `timerContent` (not the outer ZStack)
-                // so the gradient backdrop stays tap-through when the
-                // banner is in its empty-strip state.
                 .onTapGesture(count: 2) {
                     guard !viewModel.isHarvestDown, let entry = currentEntry else { return }
                     onEditEntry?(entry)
@@ -206,7 +162,7 @@ struct TimerBannerView: View {
         // and the outer frame reflow inside the same context — a local
         // animation here would let the parent layout snap discretely
         // around a smooth banner.
-        .frame(height: isShown ? contentHeight : emptyHeight, alignment: .top)
+        .frame(height: contentHeight, alignment: .top)
         .clipped()
         // No rule on top: the header or a meeting bar above has already
         // drawn it, and a second one made the line two points thick.
@@ -239,10 +195,7 @@ struct TimerBannerView: View {
             }
             .disabled(viewModel.isHarvestDown || currentEntry == nil)
         }
-        .onAppear { syncDotPulse() }
-        .onChange(of: isActive) { _, _ in syncDotPulse() }
         .onChange(of: hasTimer) { _, _ in
-            syncDotPulse()
             // The banner can collapse out from under the cursor (timer
             // stopped from the reveal itself) — clear the hover states
             // so the next timer doesn't appear with the zone pre-opened.
@@ -258,105 +211,10 @@ struct TimerBannerView: View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
             let totalSeconds = computeTotalSeconds(at: timeline.date)
 
-            if refreshed && !hasTimer {
-                idleContent
-            } else if refreshed {
+            if hasTimer {
                 heroContent(totalSeconds: totalSeconds)
             } else {
-            HStack(spacing: 10) {
-                // Left: dot + project/task info
-                HStack(spacing: 8) {
-                    // Status dot (green active, yellow paused). Pulses
-                    // gently while active so the row reads as "live"
-                    // even when the timer text is between ticks.
-                    Circle()
-                        .fill(accentColor)
-                        .frame(width: 6, height: 6)
-                        .scaleEffect(dotPulse ? 1.25 : 1.0)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(contextLabel.uppercased())
-                            .font(YieldFonts.labelProject)
-                            .foregroundStyle(YieldColors.textSecondary)
-                            .lineLimit(1)
-
-                        HStack(spacing: 4) {
-                            Text(taskName)
-                                .font(YieldFonts.titleMedium)
-                                .foregroundStyle(YieldColors.textPrimary)
-                                .lineLimit(1)
-
-                            // Discoverable affordance for the timer
-                            // start info. Only shows when the timer is
-                            // actually running — Harvest only populates
-                            // `timer_started_at` while a timer is live.
-                            if !timerStartedTooltip.isEmpty {
-                                Image(systemName: "info.circle")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(YieldColors.textSecondary)
-                                    .offset(y: -1)
-                                    .help(timerStartedTooltip)
-                            }
-                        }
-
-                        detailLine
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                // Right: timer + hover-revealed overflow actions +
-                // controls. The reveal zone sits BEFORE pause/stop:
-                // the whole cluster is trailing-anchored, so expanding
-                // the zone pushes the timer *text* left while pause and
-                // stop never move — revealing (or collapsing) the icons
-                // can't slide the primary controls out from under a
-                // cursor that's heading for them. spacing 0 (not the
-                // HStack default) so the zero-width resting zone doesn't
-                // reserve a phantom gap — the real gaps are explicit
-                // paddings, mirroring the project rows' fix.
-                HStack(spacing: 0) {
-                    timerDisplay(totalSeconds: totalSeconds)
-
-                    actionRevealZone
-
-                    HStack(spacing: 8) {
-                        // Pause / Play button
-                        Button {
-                            Task {
-                                if isActive {
-                                    await viewModel.pauseTimer()
-                                } else {
-                                    await viewModel.resumeTimer()
-                                }
-                            }
-                        } label: {
-                            Image(systemName: isActive ? "pause.fill" : "play.fill")
-                                .font(.system(size: 10))
-                        }
-                        .buttonStyle(TimerControlButtonStyle(
-                            borderColor: accentDim,
-                            foregroundColor: accentColor
-                        ))
-                        .disabledWhenHarvestDown(viewModel.isHarvestDown)
-
-                        // Stop button
-                        Button {
-                            Task { await viewModel.stopBannerTimer() }
-                        } label: {
-                            Image(systemName: "stop.fill")
-                                .font(.system(size: 10))
-                        }
-                        .buttonStyle(TimerControlButtonStyle(
-                            borderColor: YieldColors.buttonBorder,
-                            foregroundColor: YieldColors.textSecondary,
-                            destructiveOnHover: true
-                        ))
-                        .disabledWhenHarvestDown(viewModel.isHarvestDown)
-                    }
-                    .padding(.leading, 12)
-                }
-            }
-            .padding(16)
+                idleContent
             }
         }
         .contentShape(Rectangle())
@@ -367,7 +225,7 @@ struct TimerBannerView: View {
         }
     }
 
-    // MARK: - Hero layout (System theme)
+    // MARK: - Hero layout
 
     /// The banner does three things and no more: says what's being
     /// timed, shows how long, and offers pause and stop.
@@ -415,23 +273,25 @@ struct TimerBannerView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: isActive ? "pause" : "play")
-                        .font(Self.heroGlyphFont)
+                    Image(systemName: Self.glyph(isActive ? "pause" : "play"))
+                        .font(Self.controlGlyphFont)
                 }
                 .buttonStyle(TimerControlButtonStyle(
-                    foregroundColor: accentColor, size: 28
+                    borderColor: accentDim,
+                    foregroundColor: accentColor, size: Self.controlSize
                 ))
                 .disabledWhenHarvestDown(viewModel.isHarvestDown)
 
                 Button {
                     Task { await viewModel.stopBannerTimer() }
                 } label: {
-                    Image(systemName: "stop")
-                        .font(Self.heroGlyphFont)
+                    Image(systemName: Self.glyph("stop"))
+                        .font(Self.controlGlyphFont)
                 }
                 .buttonStyle(TimerControlButtonStyle(
+                    borderColor: YieldColors.buttonBorder,
                     foregroundColor: YieldColors.textSecondary,
-                    destructiveOnHover: true, size: 28
+                    destructiveOnHover: true, size: Self.controlSize
                 ))
                 .disabledWhenHarvestDown(viewModel.isHarvestDown)
             }
@@ -444,7 +304,7 @@ struct TimerBannerView: View {
         .padding(.vertical, 12)
     }
 
-    /// System's idle bar: the running bar's anatomy with nothing on
+    /// The idle bar: the running bar's anatomy with nothing on
     /// the clock. Same fonts, same paddings and the same button size as
     /// `heroContent`, so the two are one height. The line under the
     /// title says what today holds so far — the one fact worth showing
@@ -477,11 +337,11 @@ struct TimerBannerView: View {
             Button {
                 onStartTimer?()
             } label: {
-                Image(systemName: "play")
-                    .font(Self.heroGlyphFont)
+                Image(systemName: Self.glyph("play"))
+                    .font(Self.controlGlyphFont)
             }
             .buttonStyle(TimerControlButtonStyle(
-                foregroundColor: YieldColors.controlAccent, size: 28
+                foregroundColor: YieldColors.controlAccent, size: Self.controlSize
             ))
             .help("Start a timer")
             .disabledWhenHarvestDown(viewModel.isHarvestDown)
@@ -497,10 +357,23 @@ struct TimerBannerView: View {
         .frame(maxHeight: .infinity)
     }
 
-    /// Outlined control glyphs for the System banner, a little larger
-    /// than the filled ones the button style defaults to — an outline
-    /// needs the room to read as a shape inside its tinted disc.
-    private static let heroGlyphFont = Font.system(size: 13, weight: .semibold)
+    /// System's control glyphs are outlines, a little larger than the
+    /// filled ones the button style defaults to — an outline needs the
+    /// room to read as a shape inside its tinted disc. Editorial keeps
+    /// its small filled glyphs in bordered squares.
+    private static var controlGlyphFont: Font {
+        ThemeStore.shared.theme.usesKitStyle
+            ? .system(size: 13, weight: .semibold)
+            : .system(size: 10)
+    }
+
+    private static var controlSize: CGFloat {
+        ThemeStore.shared.theme.usesKitStyle ? 28 : YieldDimensions.timerButtonSize
+    }
+
+    private static func glyph(_ name: String) -> String {
+        ThemeStore.shared.theme.usesKitStyle ? name : name + ".fill"
+    }
 
     /// Project name with its Forecast code in secondary ink — the same
     /// treatment the list rows give it.
@@ -637,20 +510,6 @@ struct TimerBannerView: View {
         .opacity(disabled ? 0.4 : 1)
     }
 
-    /// Heartbeat for the status dot — only when a timer is set AND
-    /// active. Paused or empty: hard-stop with `withAnimation(nil)` so
-    /// the repeating animation doesn't keep ticking on a hidden view
-    /// (the banner stays alive in MenuBarExtra even after the panel
-    /// closes).
-    private func syncDotPulse() {
-        if hasTimer && isActive {
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-                dotPulse = true
-            }
-        } else {
-            withAnimation(nil) { dotPulse = false }
-        }
-    }
 
     /// Timer text with a flashing colon while the timer is active — matches
     /// the macOS menu-bar clock's "Flash the time separators" behavior:
@@ -666,9 +525,9 @@ struct TimerBannerView: View {
         let h = totalMinutes / 60
         let m = totalMinutes % 60
         HStack(spacing: 0) {
-            // System writes hours the way the rest of the panel does
-            // ("1:10"); a leading zero made it read as minutes:seconds.
-            Text(String(format: refreshed ? "%d" : "%02d", h))
+            // Hours written the way the rest of the panel does ("1:10");
+            // a leading zero made it read as minutes:seconds.
+            Text(String(format: "%d", h))
             Text(":")
                 .opacity(isActive && !colonOn ? 0.0 : 1.0)
             Text(String(format: "%02d", m))

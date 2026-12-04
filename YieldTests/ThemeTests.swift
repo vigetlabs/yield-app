@@ -38,28 +38,29 @@ final class ThemeTests: XCTestCase {
 
     /// The tokens are `static var`s — confirm they actually follow the
     /// store rather than caching the first value they saw. Direction is
-    /// deliberately not asserted: System rows went *shorter* when the
-    /// grouped layout landed, and the invariant is "follows", not
+    /// deliberately not asserted: the invariant is "follows", not
     /// "bigger".
     func test_tokensFollowTheActiveTheme() {
         ThemeStore.shared.select(.editorial)
-        let editorialRow = YieldDimensions.projectRowForecastedHeight
+        let editorialRow = YieldDimensions.projectRowHeight
         let editorialCard = YieldRadius.card
         let editorialBar = YieldDimensions.progressBarWidth
 
         ThemeStore.shared.select(.system)
-        XCTAssertNotEqual(YieldDimensions.projectRowForecastedHeight, editorialRow)
+        XCTAssertNotEqual(YieldDimensions.projectRowHeight, editorialRow)
         XCTAssertNotEqual(YieldRadius.card, editorialCard)
         XCTAssertNotEqual(YieldDimensions.progressBarWidth, editorialBar)
 
         ThemeStore.shared.select(.editorial)
-        XCTAssertEqual(YieldDimensions.projectRowForecastedHeight, editorialRow)
+        XCTAssertEqual(YieldDimensions.projectRowHeight, editorialRow)
     }
 
-    /// The layout fork is gated on one flag; pin which theme owns it.
-    func test_onlySystemUsesGroupedLayout() {
-        XCTAssertFalse(YieldTheme.editorial.usesRefreshedLayout)
-        XCTAssertTrue(YieldTheme.system.usesRefreshedLayout)
+    /// The kit's styling is gated on one flag; pin which theme owns it.
+    /// (The layout itself — grouped list, day bars, timer bar, chart —
+    /// is the same in both.)
+    func test_onlySystemUsesKitStyle() {
+        XCTAssertFalse(YieldTheme.editorial.usesKitStyle)
+        XCTAssertTrue(YieldTheme.system.usesKitStyle)
     }
 
     /// The System theme's whole point is dropping the serif; make sure
@@ -87,16 +88,9 @@ final class ThemeTests: XCTestCase {
 @MainActor
 final class ThemeSnapshotTests: XCTestCase {
 
-    /// Renders, in this order: Editorial rows and chart, System rows,
-    /// the System grouped list, the System chart. One method, not
-    /// several, because order is load-bearing: rendering the System
-    /// theme anywhere earlier in the process shifts Editorial's text
-    /// antialiasing by 1/255 on a few hundred glyph-edge pixels
-    /// (measured — same code, same harness, only the order differed;
-    /// it recurred once already when a separate chart test class
-    /// happened to sort first). Everything Editorial renders before
-    /// anything System does, so `*-editorial-*.png` stay valid
-    /// pixel-identity checks against the pre-fork renders.
+    /// Renders every panel surface in both themes, Editorial first, to
+    /// `YIELD_SNAPSHOT_DIR` as `<surface>-<theme>-<appearance>.png`, for
+    /// comparing the two looks side by side.
     func test_renderThemes() throws {
         guard let dir = ProcessInfo.processInfo.environment["YIELD_SNAPSHOT_DIR"] else {
             throw XCTSkip("Set YIELD_SNAPSHOT_DIR to write theme snapshots")
@@ -111,212 +105,171 @@ final class ThemeSnapshotTests: XCTestCase {
 
         let chartVM = Self.makeChartViewModel()
 
-        // 1: everything Editorial — rows, then chart.
-        ThemeStore.shared.select(.editorial)
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.sampleList().environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("rows-editorial-\(suffix).png"))
-        }
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.chart(chartVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("chart-editorial-\(suffix).png"))
-        }
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.bars(chartVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("bars-editorial-\(suffix).png"))
-        }
         let bannerVM = Self.makeBannerViewModel()
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.banner(bannerVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("banner-editorial-\(suffix).png"))
-        }
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.header(bannerVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("header-editorial-\(suffix).png"))
-        }
 
-        // 2: System rows.
-        ThemeStore.shared.select(.system)
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.sampleList().environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("rows-system-\(suffix).png"))
-        }
-
-        // 3: the System list as the panel composes it — section
-        // headers over grouped rows — all real views.
-        ThemeStore.shared.select(.system)
-        let statuses = Self.groupedFixtures.sorted(by: TimeComparisonViewModel.projectSortOrder)
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            let list = VStack(spacing: 0) {
-                ForEach(ProjectGrouping.grouped(statuses)) { group in
-                    ClientSectionHeader(client: group.client)
-                    ForEach(group.projects) { project in
-                        ProjectRowView<GroupedRowLayout>(project: project, effectiveLoggedHours: project.loggedHours, visibleEntries: [])
-                            .separatorInset(project.id != group.projects.last?.id)
+        // Every surface in both themes: the layout is shared, so the
+        // two are compared side by side.
+        for theme in [YieldTheme.editorial, .system] {
+            ThemeStore.shared.select(theme)
+            let t = theme.rawValue
+            // The list as the panel composes it — section
+            // headers over grouped rows — all real views.
+            let statuses = Self.groupedFixtures.sorted(by: TimeComparisonViewModel.projectSortOrder)
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                let list = VStack(spacing: 0) {
+                    ForEach(ProjectGrouping.grouped(statuses)) { group in
+                        ClientSectionHeader(client: group.client)
+                        ForEach(group.projects) { project in
+                            ProjectRowView(project: project, effectiveLoggedHours: project.loggedHours, visibleEntries: [])
+                                .separatorInset(project.id != group.projects.last?.id)
+                        }
                     }
                 }
-            }
-            .frame(width: YieldDimensions.panelWidth)
-            .background(YieldColors.background)
-            .environment(\.colorScheme, scheme)
-            try Self.write(list, to: outDir.appendingPathComponent("grouped-system-\(suffix).png"))
-        }
-
-        // 4: the System chart, then the System calendar bars.
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.chart(chartVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("chart-system-\(suffix).png"))
-        }
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.bars(chartVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("bars-system-\(suffix).png"))
-        }
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.banner(bannerVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("banner-system-\(suffix).png"))
-        }
-        // The bar with nothing running, above the running one, so the
-        // two can be compared for height and alignment.
-        let idleVM = Self.makeIdleViewModel()
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            let pair = VStack(spacing: 0) {
-                TimerBannerView(viewModel: idleVM)
-                TimerBannerView(viewModel: bannerVM)
-            }
-            .frame(width: YieldDimensions.panelWidth)
-            .background(YieldColors.background)
-            .environment(\.colorScheme, scheme)
-            try Self.write(pair, to: outDir.appendingPathComponent("banner-idle-system-\(suffix).png"))
-        }
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try Self.write(Self.header(bannerVM).environment(\.colorScheme, scheme),
-                           to: outDir.appendingPathComponent("header-system-\(suffix).png"))
-        }
-        // Last, so nothing above it changes order.
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            let footer = MenuBarFooterView(viewModel: bannerVM, onOpenSettings: {})
                 .frame(width: YieldDimensions.panelWidth)
                 .background(YieldColors.background)
                 .environment(\.colorScheme, scheme)
-            try Self.write(footer, to: outDir.appendingPathComponent("footer-system-\(suffix).png"))
-        }
-        // Drawer entries, which no other render opens: one running now,
-        // one finished earlier today, one from an earlier day.
-        let today = DateHelpers.dateFormatter.string(from: Date())
-        let monday = DateHelpers.weekDays(starting: DateHelpers.currentWeekBounds().start)[0].str
-        let drawerEntries = [
-            TimeEntryInfo(id: 11, harvestProjectId: 1, taskId: 100, taskName: "FED", hours: 1.17, date: today,
-                          isRunning: true, notes: "Homepage hero + nav", timerStartedAt: Date()),
-            TimeEntryInfo(id: 12, harvestProjectId: 1, taskId: 101, taskName: "Design review", hours: 0.75, date: today,
-                          isRunning: false, notes: "Round two comps", timerStartedAt: nil),
-            TimeEntryInfo(id: 13, harvestProjectId: 1, taskId: 102, taskName: "Project management", hours: 2.5,
-                          date: monday == today ? today : monday, isRunning: false, notes: nil, timerStartedAt: nil),
-        ]
-        let drawerProject = ProjectStatus(
-            id: "drawer", clientName: "GEICO [GCO]", projectName: "Development Extension", projectCode: "03",
-            bookedHours: 18, loggedHours: 4.42, todayHours: 1.92, isTracking: true, harvestProjectId: 1,
-            todayEntryId: 11, lastTaskId: 100, timeEntries: drawerEntries, forecastNotes: nil
-        )
-        let nextProject = Self.groupedFixtures.first { !$0.isTracking } ?? Self.groupedFixtures[0]
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            // The real row, opened, with a closed row after it — so the
-            // render shows how the drawer attaches and where it ends.
-            let drawer = VStack(spacing: 0) {
-                ProjectRowView<GroupedRowLayout>(
-                    project: drawerProject, effectiveLoggedHours: drawerProject.loggedHours,
-                    visibleEntries: drawerEntries, startsExpanded: true
-                )
-                ProjectRowView<GroupedRowLayout>(
-                    project: nextProject, effectiveLoggedHours: nextProject.loggedHours, visibleEntries: []
-                )
+                try Self.write(list, to: outDir.appendingPathComponent("grouped-\(t)-\(suffix).png"))
             }
-            .frame(width: YieldDimensions.panelWidth)
-            .background(YieldColors.background)
-            .environment(\.colorScheme, scheme)
-            try Self.write(drawer, to: outDir.appendingPathComponent("drawer-system-\(suffix).png"))
-        }
 
-        // The top of the panel as one piece — header, a meeting prompt,
-        // the timer bar, a client band, an open project — to judge how
-        // the bands sit against one another rather than one at a time.
-        let stackEvent = CalendarEvent(
-            id: "evt-stack", summary: "Design review — BOATUS",
-            start: Date().addingTimeInterval(-6 * 60), end: Date().addingTimeInterval(24 * 60)
-        )
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            let stack = VStack(spacing: 0) {
-                MenuBarHeaderView(viewModel: bannerVM, onToggleNewTimerForm: {})
-                MeetingPromptBarView(viewModel: bannerVM, event: stackEvent, onStartTimer: {})
-                TimerBannerView(viewModel: bannerVM)
-                ClientSectionHeader(client: "GEICO [GCO]")
-                ProjectRowView<GroupedRowLayout>(
-                    project: drawerProject, effectiveLoggedHours: drawerProject.loggedHours,
-                    visibleEntries: drawerEntries, startsExpanded: true
-                )
-                .separatorInset(true)
-                ProjectRowView<GroupedRowLayout>(
-                    project: nextProject, effectiveLoggedHours: nextProject.loggedHours, visibleEntries: []
-                )
+            // The chart, then the calendar bars.
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                try Self.write(Self.chart(chartVM).environment(\.colorScheme, scheme),
+                               to: outDir.appendingPathComponent("chart-\(t)-\(suffix).png"))
             }
-            .frame(width: YieldDimensions.panelWidth)
-            .background(YieldColors.background)
-            .environment(\.colorScheme, scheme)
-            try Self.write(stack, to: outDir.appendingPathComponent("stack-system-\(suffix).png"))
-        }
-
-        // The views no other render covers, for auditing the System
-        // theme: the new-timer form, a future week's rows, time off,
-        // the inline confirmation and the calendar picker.
-        let lookAhead = Self.groupedFixtures.filter { $0.isForecasted }.prefix(3)
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            func shot<V: View>(_ name: String, _ view: V) throws {
-                try Self.write(
-                    view.frame(width: YieldDimensions.panelWidth)
-                        .background(YieldColors.background)
-                        .environment(\.colorScheme, scheme),
-                    to: outDir.appendingPathComponent("audit-\(name)-system-\(suffix).png")
-                )
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                try Self.write(Self.bars(chartVM).environment(\.colorScheme, scheme),
+                               to: outDir.appendingPathComponent("bars-\(t)-\(suffix).png"))
             }
-            try shot("form", NewTimerFormView(viewModel: bannerVM, onDismiss: {}))
-            try shot("lookahead", VStack(spacing: 0) {
-                TimeOffRowView(block: .init(totalHours: 12, dayLabels: ["Thu", "Fri"], fullDayLabels: ["Fri"]))
-                ForEach(ProjectGrouping.grouped(Array(lookAhead))) { group in
-                    ClientSectionHeader(client: group.client)
-                    ForEach(group.projects) { project in
-                        LookAheadRowView(project: project, insetRule: project.id != group.projects.last?.id)
-                    }
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                try Self.write(Self.banner(bannerVM).environment(\.colorScheme, scheme),
+                               to: outDir.appendingPathComponent("banner-\(t)-\(suffix).png"))
+            }
+            // The bar with nothing running, above the running one, so the
+            // two can be compared for height and alignment.
+            let idleVM = Self.makeIdleViewModel()
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                let pair = VStack(spacing: 0) {
+                    TimerBannerView(viewModel: idleVM)
+                    TimerBannerView(viewModel: bannerVM)
                 }
-            })
-            try shot("confirm", InlineConfirmationRow(
-                message: "Delete this entry?", confirmLabel: "Delete", onCancel: {}, onConfirm: {}
-            ).padding(12))
-            try shot("calendar", CalendarEventPickerView(viewModel: bannerVM, onSelect: { _ in }, onStartTimer: { _ in }, onCancel: {}))
-        }
-
-        // The title bar Settings and the calendar picker share (System).
-        for (appearance, scheme, suffix) in appearances {
-            NSApp.appearance = NSAppearance(named: appearance)
-            let bar = SubpageTitleBar(title: "Today's events", onBack: {})
                 .frame(width: YieldDimensions.panelWidth)
                 .background(YieldColors.background)
                 .environment(\.colorScheme, scheme)
-            try Self.write(bar, to: outDir.appendingPathComponent("titlebar-system-\(suffix).png"))
+                try Self.write(pair, to: outDir.appendingPathComponent("banner-idle-\(t)-\(suffix).png"))
+            }
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                try Self.write(Self.header(bannerVM).environment(\.colorScheme, scheme),
+                               to: outDir.appendingPathComponent("header-\(t)-\(suffix).png"))
+            }
+            // Last, so nothing above it changes order.
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                let footer = MenuBarFooterView(viewModel: bannerVM, onOpenSettings: {})
+                    .frame(width: YieldDimensions.panelWidth)
+                    .background(YieldColors.background)
+                    .environment(\.colorScheme, scheme)
+                try Self.write(footer, to: outDir.appendingPathComponent("footer-\(t)-\(suffix).png"))
+            }
+            // Drawer entries, which no other render opens: one running now,
+            // one finished earlier today, one from an earlier day.
+            let today = DateHelpers.dateFormatter.string(from: Date())
+            let monday = DateHelpers.weekDays(starting: DateHelpers.currentWeekBounds().start)[0].str
+            let drawerEntries = [
+                TimeEntryInfo(id: 11, harvestProjectId: 1, taskId: 100, taskName: "FED", hours: 1.17, date: today,
+                              isRunning: true, notes: "Homepage hero + nav", timerStartedAt: Date()),
+                TimeEntryInfo(id: 12, harvestProjectId: 1, taskId: 101, taskName: "Design review", hours: 0.75, date: today,
+                              isRunning: false, notes: "Round two comps", timerStartedAt: nil),
+                TimeEntryInfo(id: 13, harvestProjectId: 1, taskId: 102, taskName: "Project management", hours: 2.5,
+                              date: monday == today ? today : monday, isRunning: false, notes: nil, timerStartedAt: nil),
+            ]
+            let drawerProject = ProjectStatus(
+                id: "drawer", clientName: "GEICO [GCO]", projectName: "Development Extension", projectCode: "03",
+                bookedHours: 18, loggedHours: 4.42, todayHours: 1.92, isTracking: true, harvestProjectId: 1,
+                todayEntryId: 11, lastTaskId: 100, timeEntries: drawerEntries, forecastNotes: nil
+            )
+            let nextProject = Self.groupedFixtures.first { !$0.isTracking } ?? Self.groupedFixtures[0]
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                // The real row, opened, with a closed row after it — so the
+                // render shows how the drawer attaches and where it ends.
+                let drawer = VStack(spacing: 0) {
+                    ProjectRowView(
+                        project: drawerProject, effectiveLoggedHours: drawerProject.loggedHours,
+                        visibleEntries: drawerEntries, startsExpanded: true
+                    )
+                    ProjectRowView(
+                        project: nextProject, effectiveLoggedHours: nextProject.loggedHours, visibleEntries: []
+                    )
+                }
+                .frame(width: YieldDimensions.panelWidth)
+                .background(YieldColors.background)
+                .environment(\.colorScheme, scheme)
+                try Self.write(drawer, to: outDir.appendingPathComponent("drawer-\(t)-\(suffix).png"))
+            }
+
+            // The top of the panel as one piece — header, a meeting prompt,
+            // the timer bar, a client band, an open project — to judge how
+            // the bands sit against one another rather than one at a time.
+            let stackEvent = CalendarEvent(
+                id: "evt-stack", summary: "Design review — BOATUS",
+                start: Date().addingTimeInterval(-6 * 60), end: Date().addingTimeInterval(24 * 60)
+            )
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                let stack = VStack(spacing: 0) {
+                    MenuBarHeaderView(viewModel: bannerVM, onToggleNewTimerForm: {})
+                    MeetingPromptBarView(viewModel: bannerVM, event: stackEvent, onStartTimer: {})
+                    TimerBannerView(viewModel: bannerVM)
+                    ClientSectionHeader(client: "GEICO [GCO]")
+                    ProjectRowView(
+                        project: drawerProject, effectiveLoggedHours: drawerProject.loggedHours,
+                        visibleEntries: drawerEntries, startsExpanded: true
+                    )
+                    .separatorInset(true)
+                    ProjectRowView(
+                        project: nextProject, effectiveLoggedHours: nextProject.loggedHours, visibleEntries: []
+                    )
+                }
+                .frame(width: YieldDimensions.panelWidth)
+                .background(YieldColors.background)
+                .environment(\.colorScheme, scheme)
+                try Self.write(stack, to: outDir.appendingPathComponent("stack-\(t)-\(suffix).png"))
+            }
+
+            // The views no other render covers, for auditing: the new-timer form, a future week's rows, time off,
+            // the inline confirmation and the calendar picker.
+            let lookAhead = Self.groupedFixtures.filter { $0.isForecasted }.prefix(3)
+            for (appearance, scheme, suffix) in appearances {
+                NSApp.appearance = NSAppearance(named: appearance)
+                func shot<V: View>(_ name: String, _ view: V) throws {
+                    try Self.write(
+                        view.frame(width: YieldDimensions.panelWidth)
+                            .background(YieldColors.background)
+                            .environment(\.colorScheme, scheme),
+                        to: outDir.appendingPathComponent("audit-\(name)-\(t)-\(suffix).png")
+                    )
+                }
+                try shot("form", NewTimerFormView(viewModel: bannerVM, onDismiss: {}))
+                try shot("lookahead", VStack(spacing: 0) {
+                    TimeOffRowView(block: .init(totalHours: 12, dayLabels: ["Thu", "Fri"], fullDayLabels: ["Fri"]))
+                    ForEach(ProjectGrouping.grouped(Array(lookAhead))) { group in
+                        ClientSectionHeader(client: group.client)
+                        ForEach(group.projects) { project in
+                            LookAheadRowView(project: project, insetRule: project.id != group.projects.last?.id)
+                        }
+                    }
+                })
+                try shot("confirm", InlineConfirmationRow(
+                    message: "Delete this entry?", confirmLabel: "Delete", onCancel: {}, onConfirm: {}
+                ).padding(12))
+                try shot("calendar", CalendarEventPickerView(viewModel: bannerVM, onSelect: { _ in }, onStartTimer: { _ in }, onCancel: {}))
+            }
         }
 
         // Settings, both themes. The cards are rendered outside their
@@ -467,58 +420,6 @@ final class ThemeSnapshotTests: XCTestCase {
         ThemeStore.shared.select(.system)
     }
 
-    /// Pixel-identity probes for the Editorial surfaces. Each renders
-    /// exactly one surface and nothing else, because the *first* render
-    /// in a process rasterizes text slightly differently from later ones
-    /// (1/255 on glyph edges, measured) — so a byte comparison against a
-    /// cold-rendered baseline is only valid from a cold render. Run one
-    /// at a time with `-only-testing` and `YIELD_IDENTITY_SURFACE` set
-    /// to `rows` or `chart`; they skip otherwise.
-    func test_identityProbe_editorialRows() throws {
-        try Self.identityProbe(surface: "rows") { Self.sampleList() }
-    }
-
-    func test_identityProbe_editorialChart() throws {
-        let vm = Self.makeChartViewModel()
-        try Self.identityProbe(surface: "chart") { Self.chart(vm) }
-    }
-
-    /// Clock-dependent: the bars print the event's wall-clock times, so
-    /// this only compares byte-for-byte against a baseline rendered in
-    /// the same minute. A diff confined to the status-line rows is the
-    /// clock, not a layout change.
-    func test_identityProbe_editorialBars() throws {
-        let vm = Self.makeChartViewModel()
-        try Self.identityProbe(surface: "bars") { Self.bars(vm) }
-    }
-
-    func test_identityProbe_editorialBanner() throws {
-        let vm = Self.makeBannerViewModel()
-        try Self.identityProbe(surface: "banner") { Self.banner(vm) }
-    }
-
-    func test_identityProbe_editorialHeader() throws {
-        let vm = Self.makeBannerViewModel()
-        try Self.identityProbe(surface: "header") { Self.header(vm) }
-    }
-
-    private static func identityProbe<V: View>(surface: String, _ view: () -> V) throws {
-        let env = ProcessInfo.processInfo.environment
-        guard let dir = env["YIELD_SNAPSHOT_DIR"], env["YIELD_IDENTITY_SURFACE"] == surface else {
-            throw XCTSkip("Set YIELD_SNAPSHOT_DIR and YIELD_IDENTITY_SURFACE=\(surface)")
-        }
-        let outDir = URL(fileURLWithPath: dir, isDirectory: true)
-        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-        let original = ThemeStore.shared.theme
-        defer { ThemeStore.shared.select(original); NSApp.appearance = nil }
-        ThemeStore.shared.select(.editorial)
-        for (appearance, scheme, suffix) in [(NSAppearance.Name.darkAqua, ColorScheme.dark, "dark"), (.aqua, .light, "light")] {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try write(view().environment(\.colorScheme, scheme),
-                      to: outDir.appendingPathComponent("\(surface)-editorial-\(suffix).png"))
-        }
-    }
-
     /// The two calendar bars that sit above the timer banner: a meeting
     /// that started six minutes ago, and a meeting timer running twelve
     /// minutes past its end.
@@ -660,7 +561,6 @@ final class ThemeSnapshotTests: XCTestCase {
         return vm
     }
 
-
     /// Three clients, five projects, every row state: tracking, on
     /// track, prospective, unbooked, over.
     private static let groupedFixtures: [ProjectStatus] = [
@@ -675,38 +575,6 @@ final class ThemeSnapshotTests: XCTestCase {
         status(client: "Alaska Airlines", name: "Loyalty App", code: "12",
                booked: 10, logged: 6.5, tracking: false, harvestId: 4),
     ]
-
-
-    /// Three rows that exercise the type hierarchy: a tracked booked
-    /// project, a prospective one (pink line, link badge, no timer),
-    /// and an unbooked logged-only one.
-    /// Built the way the panel builds its list — the layout switch
-    /// above a `ForEach` of rows — so the Editorial render is a fair
-    /// stand-in for the app when compared against the pre-fork commit.
-    private static func sampleList() -> some View {
-        let statuses = [
-            status(client: "GEICO [GCO]", name: "Development Extension", code: "03",
-                   booked: 18, logged: 4.02, tracking: true, harvestId: 1),
-            status(client: "GEICO [GCO]", name: "BOATUS.com Redesign", code: "04",
-                   booked: 18, logged: 0, tracking: false, harvestId: nil, link: .prospective),
-            status(client: "Viget Labs", name: "Professional Development", code: nil,
-                   booked: 0, logged: 3.83, tracking: false, harvestId: 2),
-        ]
-        return VStack(spacing: 0) {
-            // The layout switch sits above the rows, as in the panel.
-            if ThemeStore.shared.theme.usesRefreshedLayout {
-                ForEach(statuses) { project in
-                    ProjectRowView<GroupedRowLayout>(project: project, effectiveLoggedHours: project.loggedHours, visibleEntries: [])
-                }
-            } else {
-                ForEach(statuses) { project in
-                    ProjectRowView<EditorialRowLayout>(project: project, effectiveLoggedHours: project.loggedHours, visibleEntries: [])
-                }
-            }
-        }
-        .frame(width: YieldDimensions.panelWidth)
-        .background(YieldColors.background)
-    }
 
     private static func status(
         client: String, name: String, code: String?,

@@ -77,7 +77,7 @@ struct GreenFilledButtonStyle: ButtonStyle {
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             configuration.label
                 .modifier(KitButtonChrome(kind: .contained, isPressed: configuration.isPressed, isHovered: isHovered))
                 .onHover { hovering in
@@ -106,7 +106,7 @@ struct GreenOutlinedButtonStyle: ButtonStyle {
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             configuration.label
                 .modifier(KitButtonChrome(kind: .outlined, isPressed: configuration.isPressed, isHovered: isHovered))
                 .onHover { hovering in
@@ -139,7 +139,7 @@ struct RedOutlinedButtonStyle: ButtonStyle {
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             configuration.label
                 .modifier(KitButtonChrome(kind: .danger, isPressed: configuration.isPressed, isHovered: isHovered))
                 .onHover { hovering in
@@ -172,7 +172,7 @@ struct BorderedButtonStyle: ButtonStyle {
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             configuration.label
                 .modifier(KitButtonChrome(kind: .shaded, isPressed: configuration.isPressed, isHovered: isHovered))
                 .onHover { hovering in
@@ -215,7 +215,7 @@ struct TimerControlButtonStyle: ButtonStyle {
     /// Filled circle (a tint of the foreground color, no border) rather
     /// than the bordered square. Follows the theme, so every play /
     /// pause / stop control in the app changes together.
-    var filled: Bool = ThemeStore.shared.theme.usesCircularControls
+    var filled: Bool = ThemeStore.shared.theme.usesKitStyle
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -290,7 +290,7 @@ extension View {
     /// the form has one obvious primary action.
     @ViewBuilder
     func formCommitButtonStyle() -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             buttonStyle(.greenFilled)
         } else {
             buttonStyle(.greenOutlined)
@@ -302,7 +302,7 @@ extension View {
     /// button below and draws this as the outline "+ Timer" was.
     @ViewBuilder
     func formCloseButtonStyle() -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             buttonStyle(.greenOutlined)
         } else {
             buttonStyle(.greenFilled)
@@ -314,7 +314,7 @@ extension View {
     /// blue, without its shadow, so the prompt has an obvious answer.
     @ViewBuilder
     func meetingBarButtonStyle() -> some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             buttonStyle(KitFlatFilledButtonStyle())
         } else {
             buttonStyle(.greenOutlined)

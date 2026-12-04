@@ -11,7 +11,7 @@ struct WeekDayBarView: View {
     /// in System the meeting colour's wash, since what the panel
     /// holds is the day's meetings.
     static func selectedFill(joined: Bool) -> Color {
-        guard ThemeStore.shared.theme.usesRefreshedLayout else { return YieldColors.surfaceActive }
+        guard ThemeStore.shared.theme.usesKitStyle else { return YieldColors.surfaceActive }
         return joined ? YieldStatusColors.meeting.opacity(0.12) : YieldColors.controlAccentSubtle
     }
 
@@ -32,10 +32,10 @@ struct WeekDayBarView: View {
         let liveOffset = (isCurrent && isAnyTracking) ? viewModel.elapsedOffset : 0
         let days = viewModel.displayedDailyHours
         let weekTotal = days.reduce(0) { $0 + $1.hours } + liveOffset
-        // System: empty days read as a dash rather than "0:00" at the
-        // same weight as real numbers, each day gets a small bar
-        // against the daily target, and the labels are a point larger.
-        let refreshed = ThemeStore.shared.theme.usesRefreshedLayout
+        // Empty days read as a dash rather than "0:00" at the same
+        // weight as real numbers, and each day gets a small bar against
+        // the daily target. System's labels are a point larger.
+        let kit = ThemeStore.shared.theme.usesKitStyle
         let dailyTarget = DateHelpers.dailyHours(fromWeekly: viewModel.weeklyHoursTarget)
         // The bars mean *logged* time against the target, always. In a
         // future week the numbers above them are scheduled hours, and
@@ -53,13 +53,13 @@ struct WeekDayBarView: View {
                 // selected. Editorial ships no weight above semibold,
                 // and keeps the two alike.
                 let emphasized = day.isToday || isFiltered
-                let labelWeight: Font.Weight = (refreshed && day.isToday) ? .bold : (emphasized ? .semibold : .medium)
-                let hoursWeight: Font.Weight = (refreshed && day.isToday) ? .semibold : (emphasized ? .medium : .regular)
+                let labelWeight: Font.Weight = (kit && day.isToday) ? .bold : (emphasized ? .semibold : .medium)
+                let hoursWeight: Font.Weight = (kit && day.isToday) ? .semibold : (emphasized ? .medium : .regular)
 
                 let cell = VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 3) {
                         Text(day.dayLabel)
-                            .font(YieldFonts.label(refreshed ? 10 : 9, weight: labelWeight))
+                            .font(YieldFonts.label(kit ? 10 : 9, weight: labelWeight))
                             .foregroundStyle((day.isToday || isFiltered) ? YieldColors.textPrimary : YieldColors.textSecondary)
                         if day.isLocked {
                             Image(systemName: "lock.fill")
@@ -70,7 +70,7 @@ struct WeekDayBarView: View {
                     }
 
                     HStack(spacing: 2) {
-                        Text(refreshed && displayHours <= 0 ? "–" : formatDayHours(displayHours))
+                        Text(displayHours <= 0 ? "–" : formatDayHours(displayHours))
                             .font(YieldFonts.mono(10, weight: hoursWeight))
                             .foregroundStyle((day.isToday || isFiltered) ? YieldColors.textPrimary : YieldColors.textSecondary)
 
@@ -81,14 +81,12 @@ struct WeekDayBarView: View {
                         }
                     }
 
-                    if refreshed {
-                        DayTargetBar(
-                            fraction: barsShowLogged ? displayHours / dailyTarget : 0,
-                            color: (day.isToday && isCurrent && isAnyTracking)
-                                ? YieldStatusColors.under
-                                : (day.isToday ? YieldColors.controlFill : YieldColors.idleFill)
-                        )
-                    }
+                    DayTargetBar(
+                        fraction: barsShowLogged ? displayHours / dailyTarget : 0,
+                        color: (day.isToday && isCurrent && isAnyTracking)
+                            ? YieldStatusColors.under
+                            : (day.isToday ? YieldColors.dayBarToday : YieldColors.idleFill)
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 6)
@@ -117,7 +115,7 @@ struct WeekDayBarView: View {
             // Week total — doubles as "clear filter" when a day is filtered.
             let totalCell = VStack(alignment: .trailing, spacing: 4) {
                 Text("Week")
-                    .font(YieldFonts.label(refreshed ? 10 : 9, weight: .semibold))
+                    .font(YieldFonts.label(kit ? 10 : 9, weight: .semibold))
                     .foregroundStyle(YieldColors.textSecondary)
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -125,28 +123,23 @@ struct WeekDayBarView: View {
                         .font(YieldFonts.mono(10, weight: .medium))
                         .foregroundStyle(YieldColors.textPrimary)
 
-                    if refreshed {
-                        // Written the way the rows are: total / target.
-                        Text("/ " + formatDayHours(viewModel.weeklyHoursTarget))
-                            .font(YieldFonts.mono(10))
-                            .foregroundStyle(YieldColors.textSecondary)
-                    }
+                    // Written the way the rows are: total / target.
+                    Text("/ " + formatDayHours(viewModel.weeklyHoursTarget))
+                        .font(YieldFonts.mono(10))
+                        .foregroundStyle(YieldColors.textSecondary)
                 }
 
-                if refreshed {
-                    // The week against the weekly target, so the total
-                    // column lines up with the day bars beside it.
-                    DayTargetBar(
-                        fraction: barsShowLogged ? weekTotal / max(viewModel.weeklyHoursTarget, 1) : 0,
-                        color: YieldColors.controlFill
-                    )
-                }
+                // The week against the weekly target, so the total
+                // column lines up with the day bars beside it.
+                DayTargetBar(
+                    fraction: barsShowLogged ? weekTotal / max(viewModel.weeklyHoursTarget, 1) : 0,
+                    color: YieldColors.dayBarToday
+                )
             }
-            // System: the cell takes the width its "total / target"
-            // needs and the seven days share the rest; an equal eighth
-            // of the strip is too narrow for the pair.
-            .fixedSize(horizontal: refreshed, vertical: false)
-            .frame(maxWidth: refreshed ? nil : .infinity, alignment: .trailing)
+            // The cell takes the width its "total / target" needs and
+            // the seven days share the rest; an equal eighth of the
+            // strip is too narrow for the pair.
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
 
@@ -169,7 +162,7 @@ struct WeekDayBarView: View {
     private func formatDayHours(_ hours: Double) -> String { hours.formattedColon }
 }
 
-/// A small bar showing hours against a target — the System day strip's
+/// A small bar showing hours against a target — the day strip's
 /// version of the menu bar's week-bars style. Fills and stops at the
 /// target; the number above it carries any excess.
 private struct DayTargetBar: View {

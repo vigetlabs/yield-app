@@ -28,14 +28,11 @@ enum YieldColors {
     static var background: Color      { theme == .editorial ? Editorial.background : System.background }
     static var greenAccent: Color     { theme == .editorial ? Editorial.greenAccent : System.greenAccent }
     static var greenDim: Color        { greenAccent.opacity(0.3) }
-    static var greenSubtle: Color     { greenAccent.opacity(0.15) }
-    static var greenFaint: Color      { greenAccent.opacity(0.04) }
     static var yellowAccent: Color    { theme == .editorial ? Editorial.yellowAccent : System.yellowAccent }
     static var yellowDim: Color       { yellowAccent.opacity(0.3) }
     static var yellowFaint: Color     { yellowAccent.opacity(0.1) }
     static var border: Color          { theme == .editorial ? Editorial.border : System.border }
     static var buttonBorder: Color    { theme == .editorial ? Editorial.buttonBorder : System.buttonBorder }
-    static var greenBorder: Color     { greenAccent.opacity(0.15) }
     static var greenBorderActive: Color { greenAccent.opacity(0.3) }
     /// The color of things you click: filled and tinted buttons, text
     /// links, selectable calendar events. Distinct from `greenAccent`,
@@ -55,18 +52,22 @@ enum YieldColors {
     static var raised: Color           { theme == .editorial ? Editorial.background : System.raised }
     /// Shadow colour for raised surfaces (System).
     static var shadow: Color           { theme == .editorial ? Color.black : System.shadow }
-    /// The band behind a client header (System). Editorial has no
-    /// client headers; it resolves to its ordinary surface there.
+    /// The band behind a client header. Editorial's is its ordinary
+    /// surface tint.
     static var sectionBand: Color      { theme == .editorial ? Editorial.surfaceDefault : System.sectionBand }
-    /// Hover wash on a System list row.
+    /// Hover wash on a project row.
     static var rowHover: Color         { controlAccent.opacity(0.06) }
     static var controlAccentSubtle: Color { controlAccent.opacity(0.15) }
     static var controlAccentFaint: Color  { controlAccent.opacity(0.04) }
     static var controlAccentBorder: Color { controlAccent.opacity(0.15) }
     static var controlAccentBorderActive: Color { controlAccent.opacity(0.3) }
-    /// Fill for the day strip's bars on days other than today (System).
-    /// Editorial has no day bars; it resolves to its green there.
-    static var idleFill: Color        { theme == .editorial ? Editorial.greenAccent : System.idleFill }
+    /// Fill for the day strip's bars on days other than today. Editorial
+    /// keeps them in muted ink, so green stays the colour of a running
+    /// timer.
+    static var idleFill: Color        { theme == .editorial ? Editorial.onBackground.opacity(0.4) : System.idleFill }
+    /// Fill for today's bar in the day strip, and the week's, while no
+    /// timer runs. System's control blue; Editorial's ink.
+    static var dayBarToday: Color     { theme == .editorial ? Editorial.onBackground.opacity(0.75) : System.controlFill }
     static var textPrimary: Color     { theme == .editorial ? Editorial.textPrimary : System.textPrimary }
     static var textSecondary: Color   { theme == .editorial ? Editorial.textSecondary : System.textSecondary }
     static var surfaceDefault: Color  { theme == .editorial ? Editorial.surfaceDefault : System.surfaceDefault }
@@ -257,6 +258,11 @@ enum YieldChartColors {
     ]
 
     /// Projects past the last slot are merged into one neutral series.
+    /// The active theme's palette.
+    static var current: [Color] {
+        ThemeStore.shared.theme == .editorial ? editorial : system
+    }
+
     static let other = hex(0x9A9A9A, 0x6E6E6E)
 }
 
@@ -272,13 +278,11 @@ enum YieldFonts {
 
     /// Titles — week dates, project names, task names, form fields.
     static func title(_ size: CGFloat) -> Font { theme.title(size) }
-    static func titleItalic(_ size: CGFloat) -> Font { theme.titleItalic(size) }
 
     /// Labels — client names, descriptions, buttons, settings rows.
     static func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         theme.label(size, weight: weight)
     }
-    static func labelItalic(_ size: CGFloat) -> Font { theme.labelItalic(size) }
 
     /// Numbers — times, totals, the timer display.
     static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
@@ -305,17 +309,8 @@ extension YieldFonts {
     /// Uppercase client names, field labels.
     static var labelProject: Font { theme.labelProject }
 
-    /// Remaining time labels.
-    static var labelTimeRemaining: Font { theme.labelTimeRemaining }
-
-    /// Notes, descriptions.
-    static var labelNote: Font { theme.labelNote }
-
     /// Button labels.
     static var labelButton: Font { theme.labelButton }
-
-    /// Project time totals.
-    static var monoSmall: Font { theme.monoSmall }
 
     /// Task time values.
     static var monoXS: Font { theme.monoXS }
@@ -344,7 +339,7 @@ extension YieldFonts {
     /// for. System: 13pt medium (semibold where Editorial asks for
     /// it) — the 11pt labels were the smallest text in the app.
     static func settingsLabel(weight: Font.Weight = .regular) -> Font {
-        guard theme.usesRefreshedLayout else { return label(11, weight: weight) }
+        guard theme.usesKitStyle else { return label(11, weight: weight) }
         return YieldTheme.manrope(13, weight == .semibold ? .semibold : .medium)
     }
 
@@ -354,25 +349,25 @@ extension YieldFonts {
 
     /// Secondary text in Settings: captions, units, warnings.
     static var settingsCaption: Font {
-        theme.usesRefreshedLayout ? YieldTheme.manrope(11, .medium) : label(10)
+        theme.usesKitStyle ? YieldTheme.manrope(11, .medium) : label(10)
     }
 
     /// A number in a Settings row: the version, an hours field. System
     /// sets it at the label's size so the row reads as one line of
     /// text rather than a label with a footnote.
     static var settingsValue: Font {
-        theme.usesRefreshedLayout ? YieldTheme.manrope(13, .medium).monospacedDigit() : monoXS
+        theme.usesKitStyle ? YieldTheme.manrope(13, .medium).monospacedDigit() : monoXS
     }
 
     /// The name on an identity row (your account, Google Calendar).
     static var settingsTitle: Font {
-        theme.usesRefreshedLayout ? theme.titleMedium : label(12, weight: .semibold)
+        theme.usesKitStyle ? theme.titleMedium : label(12, weight: .semibold)
     }
 
     /// A text button's label inside Settings. Editorial sets its own
     /// size per button; System uses the one button font everywhere.
     static func settingsButton(_ editorialSize: CGFloat) -> Font {
-        theme.usesRefreshedLayout ? theme.labelButton : label(editorialSize, weight: .semibold)
+        theme.usesKitStyle ? theme.labelButton : label(editorialSize, weight: .semibold)
     }
 }
 
@@ -434,7 +429,6 @@ enum YieldStatusColors {
 enum YieldRadius {
     private static var theme: YieldTheme { ThemeStore.shared.theme }
 
-    static var panel: CGFloat { theme.panelRadius }
     static var card: CGFloat { theme.cardRadius }
     static var button: CGFloat { theme.buttonRadius }
     static var dropdown: CGFloat { theme.dropdownRadius }
@@ -477,8 +471,7 @@ enum YieldDimensions {
     static let settingsRowControlWidth: CGFloat = 160
     /// Project row heights — taller when the row carries a progress
     /// bar (forecasted), shorter when it doesn't.
-    static var projectRowForecastedHeight: CGFloat { theme.projectRowForecastedHeight }
-    static var projectRowDefaultHeight: CGFloat { theme.projectRowDefaultHeight }
+    static var projectRowHeight: CGFloat { theme.projectRowHeight }
 }
 
 // MARK: - View modifiers

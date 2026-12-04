@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The Material-X kit's badge (System theme): a 16pt-high, 4pt-cornered
-/// tint with an uppercase, widely tracked label in the darker step of
-/// the same hue. Used for the row's "Unbooked" tag and the running
-/// entry's "Now".
+/// A small tag: a 16pt-high, 4pt-cornered tint with an uppercase,
+/// tracked label in the darker step of the same hue. System uses the
+/// Material-X kit's own (heavy Manrope, wide tracking); Editorial sets
+/// it in its client-name capitals. Used for the row's "Unbooked" tag
+/// and, in System, the running entry's "Now".
 struct YieldBadge: View {
     let text: String
     /// The hue. The fill is this at low strength — the kit's "Light / …"
@@ -17,11 +18,12 @@ struct YieldBadge: View {
     var ink: Color? = nil
 
     var body: some View {
+        let kit = ThemeStore.shared.theme.usesKitStyle
         Text(text.uppercased())
             // Below the theme's 11pt floor on purpose: tracked capitals
             // read larger than their size, and this is the kit's own.
-            .font(YieldTheme.manrope(9, .heavy))
-            .tracking(1.1)
+            .font(kit ? YieldTheme.manrope(9, .heavy) : YieldFonts.labelProject)
+            .tracking(kit ? 1.1 : 0.4)
             .foregroundStyle(ink ?? tint)
             .lineLimit(1)
             .padding(.horizontal, 5)

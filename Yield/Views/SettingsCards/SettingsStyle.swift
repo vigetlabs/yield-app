@@ -10,11 +10,11 @@ import SwiftUI
 /// margins (19pt in, 16pt in) with inset rules between them and
 /// larger type.
 enum SettingsStyle {
-    static var refreshed: Bool { ThemeStore.shared.theme.usesRefreshedLayout }
+    static var kit: Bool { ThemeStore.shared.theme.usesKitStyle }
 
     /// Left and right margins of a row's content.
-    static var leading: CGFloat { refreshed ? 16 + 3 : 12 }
-    static var trailing: CGFloat { refreshed ? 16 : 12 }
+    static var leading: CGFloat { kit ? 16 + 3 : 12 }
+    static var trailing: CGFloat { kit ? 16 : 12 }
 
     /// Sign Out, Disconnect.
     static var destructive: Color { YieldStatusColors.errorText(editorialOpacity: 0.8) }
@@ -26,8 +26,8 @@ struct SettingsRowDivider: View {
         Rectangle()
             .fill(YieldColors.border)
             .frame(height: 1)
-            .padding(.leading, SettingsStyle.refreshed ? SettingsStyle.leading : 0)
-            .padding(.trailing, SettingsStyle.refreshed ? SettingsStyle.trailing : 0)
+            .padding(.leading, SettingsStyle.kit ? SettingsStyle.leading : 0)
+            .padding(.trailing, SettingsStyle.kit ? SettingsStyle.trailing : 0)
     }
 }
 
@@ -35,7 +35,7 @@ extension View {
     /// A section's container: Editorial's card, or nothing in System.
     @ViewBuilder
     func settingsCard() -> some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             self
         } else {
             yieldCard()
@@ -48,7 +48,7 @@ extension View {
         self
             .padding(.leading, SettingsStyle.leading)
             .padding(.trailing, SettingsStyle.trailing)
-            .padding(.vertical, SettingsStyle.refreshed ? vertical + 3 : vertical)
+            .padding(.vertical, SettingsStyle.kit ? vertical + 3 : vertical)
     }
 
     /// Padding for a taller block: an identity row, a confirmation,
@@ -64,7 +64,7 @@ extension View {
     /// labels line up.
     @ViewBuilder
     func settingsRowIcon(size: CGFloat = 10) -> some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             self
                 .font(.system(size: 13))
                 .foregroundStyle(YieldColors.textSecondary)
@@ -81,7 +81,7 @@ extension View {
     /// destructive rows).
     @ViewBuilder
     func settingsInlineIcon() -> some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             self
                 .font(.system(size: 13))
                 .frame(width: 20)
@@ -94,7 +94,7 @@ extension View {
     /// theme's control color rather than the macOS accent.
     @ViewBuilder
     func settingsSwitch() -> some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             self
                 .toggleStyle(.switch)
                 .controlSize(.small)

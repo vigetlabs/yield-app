@@ -44,16 +44,12 @@ struct MenuBarHeaderView: View {
                 Spacer()
 
                 if !viewModel.isViewingOtherWeek {
-                    if ThemeStore.shared.theme.usesRefreshedLayout {
-                        // System: "All / Booked" filters the list; the
-                        // chart is a different view of the week. One
-                        // segmented control for both made a filter and
-                        // a view switch look like three of a kind.
-                        listFilterToggle
-                        chartToggle
-                    } else {
-                        tabToggle
-                    }
+                    // "All / Booked" filters the list; the chart is a
+                    // different view of the week. One segmented control
+                    // for both made a filter and a view switch look
+                    // like three of a kind.
+                    listFilterToggle
+                    chartToggle
                 }
 
                 // Only rendered when Google Calendar is connected — a
@@ -68,8 +64,8 @@ struct MenuBarHeaderView: View {
             .animation(.easeInOut(duration: 0.15), value: viewModel.isLoading)
             .animation(.easeInOut(duration: 0.15), value: viewModel.isLoadingOtherWeek)
             .animation(.easeInOut(duration: 0.15), value: viewModel.isViewingOtherWeek)
-            // System: one left margin for the whole panel — the 19pt
-            // the timer bar, client names and project names sit on.
+            // One left margin for the whole panel — the 19pt the timer
+            // bar, client names and project names sit on.
             .padding(.leading, Self.leadingInset)
             .padding(.trailing, 16)
             .padding(.vertical, 16)
@@ -77,12 +73,12 @@ struct MenuBarHeaderView: View {
             // Weekday mini-bar: past/current weeks show tracked hours per
             // day; future weeks show scheduled (Forecast-booked) hours.
             if !viewModel.displayedDailyHours.isEmpty {
-                // Each day cell pads its text by 6pt, so System's strip
+                // Each day cell pads its text by 6pt, so the strip
                 // starts 6pt short of the margins to land the text on
                 // them: "Mon" on the 19pt edge, the week total on the
                 // 16pt one.
-                let barLeading: CGFloat = ThemeStore.shared.theme.usesRefreshedLayout ? Self.leadingInset - 6 : 18
-                let barTrailing: CGFloat = ThemeStore.shared.theme.usesRefreshedLayout ? 10 : 16
+                let barLeading: CGFloat = Self.leadingInset - 6
+                let barTrailing: CGFloat = 10
                 // A selected day's meetings hang from its tab as a
                 // panel; with no day selected (or no calendar) the bar
                 // is as it always was.
@@ -133,9 +129,7 @@ struct MenuBarHeaderView: View {
     private static let stripMargin: CGFloat = 8
 
     /// Left margin of the header's controls.
-    static var leadingInset: CGFloat {
-        ThemeStore.shared.theme.usesRefreshedLayout ? 16 + 3 : 16
-    }
+    static let leadingInset: CGFloat = 16 + 3
 
     /// Back/forward week chevrons. Editorial: a grouped pair styled to
     /// match the tab toggle — filled subtle bg, no outer border, thin
@@ -144,7 +138,7 @@ struct MenuBarHeaderView: View {
     /// icon button in the theme.
     @ViewBuilder
     private var weekNavControls: some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             HStack(spacing: 6) {
                 HeaderIconButton(systemImage: "chevron.left", help: "Previous week") {
                     withAnimation(.easeInOut(duration: 0.15)) {
@@ -194,50 +188,57 @@ struct MenuBarHeaderView: View {
         }
     }
 
-    private var tabToggle: some View {
-        HStack(spacing: 0) {
-            ForEach(TimeComparisonViewModel.ProjectTab.allCases, id: \.self) { tab in
-                let isSelected = viewModel.selectedTab == tab
-                Button {
-                    // `withAnimation` (rather than relying on a
-                    // parent `.animation(value:)` modifier) creates
-                    // a broad animation transaction that catches the
-                    // MenuBarExtra panel's height reflow too — the
-                    // value-keyed modifier alone doesn't propagate
-                    // through to AppKit's NSPanel resize, so the
-                    // panel snaps to the new height while the rows
-                    // animate. Duration matches the
-                    // `.animation(value: displayedFilteredStatuses)`
-                    // modifier below so panel + rows stay locked.
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        viewModel.selectTab(tab)
+    /// The two list filters. Neither is selected while the chart is
+    /// showing; picking one leaves the chart. System draws them as the
+    /// kit's segmented control — a grey trough with the selected
+    /// segment lifted out of it in white; Editorial as a flat pair of
+    /// segments, the selected one a shade darker.
+    @ViewBuilder
+    private var listFilterToggle: some View {
+        if ThemeStore.shared.theme.usesKitStyle {
+            kitListFilterToggle
+        } else {
+            HStack(spacing: 0) {
+                ForEach([TimeComparisonViewModel.ProjectTab.recent, .forecasted], id: \.self) { tab in
+                    let isSelected = viewModel.selectedTab == tab
+                    Button {
+                        selectListTab(tab)
+                    } label: {
+                        Text(tab == .recent ? "All" : "Booked")
+                            .font(YieldFonts.label(10, weight: isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? YieldColors.textPrimary : YieldColors.textSecondary)
+                            .padding(.horizontal, 9)
+                            .frame(height: YieldDimensions.buttonHeight)
+                            .background(isSelected ? YieldColors.surfaceActive : YieldColors.surfaceDefault)
+                            .contentShape(Rectangle())
                     }
-                } label: {
-                    tabLabel(tab, isSelected: isSelected)
-                        .padding(.horizontal, 9)
-                        .frame(height: YieldDimensions.buttonHeight)
-                        .background(isSelected ? YieldColors.surfaceActive : YieldColors.surfaceDefault)
+                    .buttonStyle(.plain)
+                    .help(tabHelp(tab))
                 }
-                .buttonStyle(.plain)
-                .help(tabHelp(tab))
             }
+            .clipShape(RoundedRectangle(cornerRadius: YieldRadius.pill))
         }
-        .clipShape(RoundedRectangle(cornerRadius: YieldRadius.pill))
     }
 
-    /// System: the two list filters on their own, as the kit's
-    /// segmented control — a grey trough with the selected segment
-    /// lifted out of it in white. Neither is selected while the chart
-    /// is showing; picking one leaves the chart.
-    private var listFilterToggle: some View {
+    private func selectListTab(_ tab: TimeComparisonViewModel.ProjectTab) {
+        lastListTab = tab
+        // `withAnimation` (rather than relying on a parent
+        // `.animation(value:)` modifier) creates a broad animation
+        // transaction that catches the MenuBarExtra panel's height
+        // reflow too — the value-keyed modifier alone doesn't
+        // propagate through to AppKit's NSPanel resize, so the panel
+        // snaps to the new height while the rows animate.
+        withAnimation(.easeInOut(duration: 0.22)) {
+            viewModel.selectTab(tab)
+        }
+    }
+
+    private var kitListFilterToggle: some View {
         HStack(spacing: 2) {
             ForEach([TimeComparisonViewModel.ProjectTab.recent, .forecasted], id: \.self) { tab in
                 let isSelected = viewModel.selectedTab == tab
                 Button {
-                    lastListTab = tab
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        viewModel.selectTab(tab)
-                    }
+                    selectListTab(tab)
                 } label: {
                     Text(tab == .recent ? "All" : "Booked")
                         .font(YieldFonts.label(12, weight: isSelected ? .bold : .semibold))
@@ -262,8 +263,8 @@ struct MenuBarHeaderView: View {
         .clipShape(RoundedRectangle(cornerRadius: YieldRadius.pill + 2))
     }
 
-    /// System: the chart as its own toggle. Pressing it again returns
-    /// to whichever list filter was showing before.
+    /// The chart as its own toggle. Pressing it again returns to
+    /// whichever list filter was showing before.
     private var chartToggle: some View {
         let isChart = viewModel.selectedTab == .chart
         return HeaderIconButton(
@@ -279,26 +280,6 @@ struct MenuBarHeaderView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: YieldRadius.iconButton))
-    }
-
-    @ViewBuilder
-    private func tabLabel(_ tab: TimeComparisonViewModel.ProjectTab, isSelected: Bool) -> some View {
-        switch tab {
-        case .recent, .forecasted:
-            Text(tab == .recent ? "All" : "Booked")
-                .font(isSelected
-                    ? YieldFonts.label(10, weight: .semibold)
-                    : YieldFonts.label(10, weight: .medium))
-                .foregroundStyle(isSelected
-                    ? YieldColors.textPrimary
-                    : YieldColors.textSecondary)
-        case .chart:
-            Image(systemName: "chart.xyaxis.line")
-                .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected
-                    ? YieldColors.textPrimary
-                    : YieldColors.textSecondary)
-        }
     }
 
     private func tabHelp(_ tab: TimeComparisonViewModel.ProjectTab) -> String {
@@ -358,7 +339,7 @@ struct HeaderIconButton: View {
     let action: () -> Void
     @State private var isHovered = false
 
-    private var kit: Bool { ThemeStore.shared.theme.usesRefreshedLayout }
+    private var kit: Bool { ThemeStore.shared.theme.usesKitStyle }
 
     /// System: the kit's shaded icon button — primary glyph on a grey
     /// tint — and its contained one when switched on.
@@ -435,7 +416,7 @@ struct HeaderTextButton: View {
         Button(action: action) {
             Text(title)
                 .font(YieldFonts.labelButton)
-                .foregroundStyle(ThemeStore.shared.theme.usesRefreshedLayout ? YieldColors.controlAccent : YieldColors.textPrimary)
+                .foregroundStyle(ThemeStore.shared.theme.usesKitStyle ? YieldColors.controlAccent : YieldColors.textPrimary)
                 .padding(.horizontal, YieldDimensions.buttonHorizontalPadding)
                 .frame(height: YieldDimensions.buttonHeight)
                 .background(isHovered ? YieldColors.surfaceActive : YieldColors.surfaceDefault)

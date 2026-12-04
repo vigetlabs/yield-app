@@ -141,7 +141,7 @@ struct AccountCard: View {
 
     @ViewBuilder
     private func accountBadge(_ text: String) -> some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             // System: the theme's badge. Editorial's chip is the panel
             // colour, which vanishes now that there's no card behind it.
             YieldBadge(text: text, neutral: true)

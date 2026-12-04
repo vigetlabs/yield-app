@@ -191,7 +191,7 @@ struct GoogleCalendarCard: View {
                 .help("Show fewer characters")
 
             TextField("", value: $meetingTitleLength, format: .number)
-                .settingsNumberField(width: SettingsStyle.refreshed ? 34 : 26)
+                .settingsNumberField(width: SettingsStyle.kit ? 34 : 26)
                 .onChange(of: meetingTitleLength) { _, newValue in
                     let clamped = MeetingCountdown.clampedTitleLength(newValue)
                     if clamped != newValue { meetingTitleLength = clamped }

@@ -39,8 +39,7 @@ Yield/
 └── Views/
     ├── MenuBarContentView.swift  # Main dropdown: project list, totals, refresh/settings/quit
     ├── ProjectRowView.swift      # Single project row with status indicator and timer toggle
-    ├── SettingsView.swift        # API credential entry (token, Harvest ID, Forecast ID)
-    └── StatusIndicator.swift     # Color-coded status dot (on track / under / over)
+    └── SettingsView.swift        # API credential entry (token, Harvest ID, Forecast ID)
 ```
 
 ## Key Behaviors

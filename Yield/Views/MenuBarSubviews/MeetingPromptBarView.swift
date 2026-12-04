@@ -30,39 +30,25 @@ struct MeetingPromptBarView: View {
         // move amount tick while the panel sits open.
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
             let now = timeline.date
-            let refreshed = ThemeStore.shared.theme.usesRefreshedLayout
+            let kit = ThemeStore.shared.theme.usesKitStyle
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    // Editorial leads with the glyph. System keeps its text on
-                    // the margin the timer bar and the list use, and carries
-                    // the glyph on the status line instead.
-                    if !refreshed {
-                        Image(systemName: "calendar.badge.clock")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(YieldColors.yellowAccent)
-                    }
-
-                    VStack(alignment: .leading, spacing: refreshed ? 3 : 2) {
-                        // System: the timer bar's sizes — this is the
-                        // same kind of row, one place above it.
+                    // The text sits on the margin the timer bar and the list
+                    // use, with the glyph leading the status line.
+                    VStack(alignment: .leading, spacing: 3) {
+                        // The timer bar's sizes — this is the same
+                        // kind of row, one place above it.
                         Text(event.summary)
-                            .font(refreshed ? YieldFonts.titleMedium : YieldFonts.titleSmall)
+                            .font(YieldFonts.titleMedium)
                             .foregroundStyle(YieldColors.textPrimary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                        if refreshed {
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Image(systemName: "calendar.badge.clock")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(YieldStatusColors.meeting)
-                                Text(statusLine(now: now))
-                                    .font(YieldFonts.rowSubtitle)
-                                    .foregroundStyle(YieldColors.textSecondary)
-                                    .lineLimit(1)
-                            }
-                        } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Image(systemName: "calendar.badge.clock")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(YieldStatusColors.meeting)
                             Text(statusLine(now: now))
-                                .font(YieldFonts.label(10))
+                                .font(YieldFonts.rowSubtitle)
                                 .foregroundStyle(YieldColors.textSecondary)
                                 .lineLimit(1)
                         }
@@ -103,19 +89,18 @@ struct MeetingPromptBarView: View {
                     }
                 } label: {
                     Text("Don't prompt for meetings like this")
-                        .font(refreshed ? YieldFonts.rowSubtitle : YieldFonts.label(10))
+                        .font(YieldFonts.rowSubtitle)
                         .foregroundStyle(YieldColors.textSecondary)
                         .underline()
                 }
                 .buttonStyle(.plain)
-                .padding(.leading, refreshed ? 0 : 23)
             }
-            .padding(.leading, refreshed ? 16 + 3 : 16)
+            .padding(.leading, 16 + 3)
             .padding(.trailing, 16)
-            .padding(.vertical, refreshed ? 12 : 10)
-            // System: a wash of the meeting colour, edge to edge, as
-            // the timer bar is washed green.
-            .background(refreshed ? YieldStatusColors.meeting.opacity(0.08) : YieldColors.yellowFaint)
+            .padding(.vertical, 12)
+            // A wash of the meeting colour, edge to edge, as the timer
+            // bar is washed green.
+            .background(kit ? YieldStatusColors.meeting.opacity(0.08) : YieldColors.yellowFaint)
         }
         // One rule, underneath. Whatever is above — the header, or the
         // other meeting bar — has already drawn the one between them.

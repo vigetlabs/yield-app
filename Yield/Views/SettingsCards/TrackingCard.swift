@@ -32,7 +32,7 @@ struct TrackingCard: View {
                     .foregroundStyle(idleDetectionEnabled ? YieldColors.textPrimary : YieldColors.textSecondary)
 
                 TextField("", value: $idleMinutes, format: .number)
-                    .settingsNumberField(width: SettingsStyle.refreshed ? 34 : 26)
+                    .settingsNumberField(width: SettingsStyle.kit ? 34 : 26)
                     .disabled(!idleDetectionEnabled)
                     .opacity(idleDetectionEnabled ? 1 : 0.4)
                     .onChange(of: idleMinutes) { _, newValue in
@@ -78,7 +78,7 @@ struct TrackingCard: View {
                         NotificationPermission.shared.openSystemSettings()
                     }
                     .buttonStyle(.yieldBordered)
-                    .font(SettingsStyle.refreshed ? YieldFonts.labelButton : YieldFonts.label(10, weight: .medium))
+                    .font(SettingsStyle.kit ? YieldFonts.labelButton : YieldFonts.label(10, weight: .medium))
                 }
                 .settingsRowPadding()
             }
@@ -114,7 +114,7 @@ struct TrackingCard: View {
             Spacer()
 
             TextField("", value: value, format: .number)
-                .settingsNumberField(width: SettingsStyle.refreshed ? 38 : 32)
+                .settingsNumberField(width: SettingsStyle.kit ? 38 : 32)
                 .onChange(of: value.wrappedValue) { _, newValue in
                     if newValue < 1 { value.wrappedValue = 1 }
                     if newValue > upperBound { value.wrappedValue = upperBound }

@@ -354,12 +354,10 @@ struct NewTimerFormView: View {
         }
     }
 
-    /// Left margin of the form's content. System: the 19pt the timer
-    /// bar and the project list use, so the form's fields sit under
-    /// the same edge as everything it's opened over.
-    private static var leadingInset: CGFloat {
-        ThemeStore.shared.theme.usesRefreshedLayout ? 16 + 3 : 16
-    }
+    /// Left margin of the form's content: the 19pt the timer bar and
+    /// the project list use, so the form's fields sit under the same
+    /// edge as everything it's opened over.
+    private static let leadingInset: CGFloat = 16 + 3
 
     private var formBody: some View {
         // Hoisted once per body pass — it's read by the isEmpty guard
@@ -627,7 +625,7 @@ struct NewTimerFormView: View {
     /// call site) when Google Calendar isn't connected.
     @ViewBuilder
     private var calendarPickerButton: some View {
-        if ThemeStore.shared.theme.usesRefreshedLayout {
+        if ThemeStore.shared.theme.usesKitStyle {
             // System: the same round tinted button the header uses for
             // this action, not a bare glyph.
             HeaderIconButton(systemImage: "calendar", help: "Pick from today's calendar events") {
@@ -1266,8 +1264,7 @@ struct NewTimerFormView: View {
         let totalHours = entries.reduce(0.0) { $0 + $1.hours }
         let projectName = selectedProject?.displayName ?? "This project"
         let taskName = entries.first?.taskName ?? "this task"
-        let (h, m) = totalHours.roundedHM
-        let timeStr = "\(h)h \(String(format: "%02d", m))m"
+        let timeStr = totalHours.formattedHoursMinutes
         let blocked = isMoveSelfTarget && !addsMeetingToSourceTimer
         let message = addsMeetingToSourceTimer
             ? "That's the timer that's running. Add to Timer puts this meeting on it."
@@ -1300,8 +1297,7 @@ struct NewTimerFormView: View {
         let projectName = selectedProject?.displayName ?? "This project"
         let taskName = entries.first?.taskName ?? "this task"
         let hasRunning = entries.contains(where: { $0.isRunning })
-        let (h, m) = totalHours.roundedHM
-        let timeStr = "\(h)h \(String(format: "%02d", m))m"
+        let timeStr = totalHours.formattedHoursMinutes
         let label = "\(projectName) / \(taskName)"
         let dayPhrase = isSpentDateToday
             ? "today"

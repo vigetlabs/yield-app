@@ -13,7 +13,7 @@ import SwiftUI
 ///
 /// Every token in `DesignTokens.swift` resolves through
 /// `ThemeStore.shared.theme`, so a view asks for a role —
-/// `YieldFonts.title(14)`, `YieldDimensions.projectRowDefaultHeight` —
+/// `YieldFonts.title(14)`, `YieldDimensions.projectRowHeight` —
 /// and gets the active theme's answer. Views never name a family.
 enum YieldTheme: String, CaseIterable {
     /// The original look: Newsreader serif for titles and project
@@ -40,20 +40,14 @@ enum YieldTheme: String, CaseIterable {
         }
     }
 
-    /// Whether the panel uses the refreshed layout: the grouped list
-    /// with client section headers and name + figure rows, the band-
-    /// style calendar bars and timer banner, taller buttons. This is a
-    /// *layout* fork, not a typographic one — it's gated here rather
-    /// than derived from fonts so Editorial stays pixel-identical to the
-    /// app as it shipped, by decision.
-    var usesRefreshedLayout: Bool { self == .system }
-
-    /// Whether the weekly chart uses the refreshed styling — validated
-    /// series palette, hover breakdown, square legend swatches (System).
-    /// Same form as Editorial's stacked area; same fork discipline as
-    /// `usesRefreshedLayout`: Editorial keeps the chart exactly as it
-    /// shipped.
-    var usesRefreshedChart: Bool { self == .system }
+    /// Whether the panel is drawn in the Material-X kit's style: round
+    /// icon buttons, the blue control colour, raised segmented
+    /// controls, tinted bands, flat washes instead of gradients, the
+    /// System pages' title bars. This is *style only*. Both themes have
+    /// the same features — the grouped list, the day strip's bars, the
+    /// always-present timer bar, the chart's hover layer — and Editorial
+    /// draws them in its own type, colour and corners.
+    var usesKitStyle: Bool { self == .system }
 
     // MARK: - Size scale
 
@@ -92,14 +86,6 @@ enum YieldTheme: String, CaseIterable {
         }
     }
 
-    func titleItalic(_ size: CGFloat) -> Font {
-        switch self {
-        case .editorial: return .custom("Newsreader-Italic", size: size)
-        // The kit has no italic; emphasis is weight and color.
-        case .system:    return Self.manrope(scaled(size), .semibold)
-        }
-    }
-
     /// Labels: client names, descriptions, buttons, settings rows.
     func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         switch self {
@@ -111,13 +97,6 @@ enum YieldTheme: String, CaseIterable {
             }
         case .system:
             return Self.manrope(scaled(size), weight)
-        }
-    }
-
-    func labelItalic(_ size: CGFloat) -> Font {
-        switch self {
-        case .editorial: return .custom("DMSans-Italic", size: size)
-        case .system:    return Self.manrope(scaled(size), .regular)
         }
     }
 
@@ -217,37 +196,11 @@ enum YieldTheme: String, CaseIterable {
         }
     }
 
-    /// "Xh Ym remaining this week".
-    var labelTimeRemaining: Font {
-        switch self {
-        case .editorial: return label(9)
-        // 11pt: macOS's own size for supporting text. 10pt in
-        // secondary grey was hard going.
-        case .system:    return Self.manrope(11, .medium)
-        }
-    }
-
-    /// Notes and descriptions.
-    var labelNote: Font {
-        switch self {
-        case .editorial: return labelItalic(9)
-        case .system:    return Self.manrope(11, .regular)
-        }
-    }
-
     /// Button labels.
     var labelButton: Font {
         switch self {
         case .editorial: return label(10, weight: .semibold)
         case .system:    return Self.manrope(12, .bold)
-        }
-    }
-
-    /// Project time totals.
-    var monoSmall: Font {
-        switch self {
-        case .editorial: return mono(11)
-        case .system:    return Self.manrope(11.5, .medium).monospacedDigit()
         }
     }
 
@@ -277,7 +230,7 @@ enum YieldTheme: String, CaseIterable {
         }
     }
 
-    /// "/ 18h" beside the figure.
+    /// "/ 18:00" beside the figure.
     var figureDenominator: Font {
         switch self {
         case .editorial: return mono(11)
@@ -306,27 +259,14 @@ enum YieldTheme: String, CaseIterable {
     /// The timer banner's elapsed figure — the panel's hero number.
     var heroFigure: Font {
         switch self {
-        case .editorial: return monoMedium
+        case .editorial: return mono(20, weight: .medium)
         case .system:    return Self.manrope(24, .semibold).monospacedDigit()
         }
     }
 
-    // MARK: - Durations
-
-    /// How a span of hours is written in the panel. Editorial keeps its
-    /// "6h 30m"; System uses "6:30", the form the menu bar, the day
-    /// strip and Harvest itself already use, so one number doesn't
-    /// appear three different ways in the same window.
-    func duration(_ hours: Double) -> String {
-        switch self {
-        case .editorial: return hours.formattedHoursMinutes
-        case .system:    return hours.formattedColon
-        }
-    }
 
     // MARK: - Corner radii
 
-    var panelRadius: CGFloat       { self == .editorial ? 14 : 16 }
     var cardRadius: CGFloat        { self == .editorial ? 8 : 12 }
     var buttonRadius: CGFloat      { self == .editorial ? 4 : 8 }
     var dropdownRadius: CGFloat    { self == .editorial ? 6 : 8 }
@@ -352,17 +292,13 @@ enum YieldTheme: String, CaseIterable {
     /// Header icon chips (week chevrons, calendar). Editorial's are a
     /// 24×22 rectangle; System's are square so the clip makes a circle.
     var headerIconWidth: CGFloat         { self == .editorial ? 24 : 32 }
-    /// Whether icon controls (play / pause / stop) are filled circles
-    /// rather than bordered squares.
-    var usesCircularControls: Bool       { self == .system }
 
     // MARK: - Dimensions
 
-    // System rows use the grouped layout: two lines on each side, so a
-    // booked and an unbooked row are the same height.
+    // Rows use the grouped layout: two lines on each side, so a booked
+    // and an unbooked row are the same height.
 
-    var projectRowForecastedHeight: CGFloat { self == .editorial ? 74 : 58 }
-    var projectRowDefaultHeight: CGFloat    { self == .editorial ? 56 : 58 }
+    var projectRowHeight: CGFloat           { self == .editorial ? 56 : 58 }
     var progressBarWidth: CGFloat           { self == .editorial ? 104 : 140 }
     var controlHeight: CGFloat              { self == .editorial ? 32 : 34 }
     var inputFieldHeight: CGFloat           { self == .editorial ? 52 : 56 }

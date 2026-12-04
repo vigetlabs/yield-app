@@ -54,7 +54,7 @@ struct SettingsHeader: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             // No rule: the first section's band draws it.
             SubpageTitleBar(title: "Settings", onBack: onDismiss, ruled: false)
         } else {
@@ -112,7 +112,7 @@ struct SettingsCardStack: View {
     var body: some View {
         // System: the sections are bands that run edge to edge, so
         // there is no gap between them and no margin around them.
-        VStack(spacing: SettingsStyle.refreshed ? 0 : 12) {
+        VStack(spacing: SettingsStyle.kit ? 0 : 12) {
             // Account leads: nothing else works until Harvest is
             // connected. Then the app's own housekeeping, how it looks,
             // the calendar, how it tracks, the two lists, and last the
@@ -126,6 +126,6 @@ struct SettingsCardStack: View {
             MutedMeetingsCard()
             TroubleshootingCard()
         }
-        .padding(SettingsStyle.refreshed ? 0 : 16)
+        .padding(SettingsStyle.kit ? 0 : 16)
     }
 }

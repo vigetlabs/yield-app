@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ProjectRowView<Layout: ProjectRowLayout>: View {
+struct ProjectRowView: View {
     let project: ProjectStatus
     var effectiveLoggedHours: Double
     /// Entries to render in the drawer + day-by-day bar. The parent
@@ -52,8 +52,8 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
     /// day-grid bar renders all seven days rather than just Mon–Fri.
     var weekHasWeekendActivity: Bool = false
     /// Draw the row's bottom hairline inset to the text margins rather
-    /// than edge to edge. The System list sets it on every row but the
-    /// last of a client group, so a client's projects read as one
+    /// than edge to edge. The list sets it on every row but the last
+    /// of a client group, so a client's projects read as one
     /// group and the full-width lines fall between clients.
     var separatorInset: Bool = false
     /// User's weekly-hours target, read here so the drawer's day grid
@@ -83,15 +83,14 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
     }
 
     var body: some View {
-        let band = Layout.usesBandDrawer
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             // Header. When there are no entries to expand into (booked-
             // only forecast projects, past-week rows without logged
             // time), render as a plain view rather than a disabled
             // Button — `.disabled` would dim the content even though
             // the row's data is still meant to be readable.
             let header = projectHeader
-                .background(Layout.headerBackground(isHovered: isHovered, isExpanded: isExpanded))
+                .background(ProjectRowHeader.background(isHovered: isHovered, isExpanded: isExpanded))
                 .contentShape(Rectangle())
                 .onHover { hovering in
                     withAnimation(.easeInOut(duration: 0.1)) { isHovered = hovering }
@@ -134,19 +133,15 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
                         weekStart: weekStart,
                         selectedDay: selectedDay
                     )
-                    // Left padding matches the task-entry text indent (32)
-                    // so the bar aligns with the rows below it. Top padding
-                    // doubled (20) so there's room for the hover tooltip to
-                    // float above the bar without being clipped.
-                    // Band: lined up with the project name above (19pt
-                    // in) and the figures' right edge (16pt in). The
-                    // header already ends in white space, so the bar
-                    // needs little above it. (Its tooltip is a system
-                    // one and needs no room reserved.)
-                    .padding(.leading, band ? 8 : 32)
-                    .padding(.trailing, band ? 8 : 16)
-                    .padding(.top, band ? 2 : 20)
-                    .padding(.bottom, band ? 6 : 10)
+                    // Lined up with the project name above (19pt in)
+                    // and the figures' right edge (16pt in), with the
+                    // drawer's own padding. The header already ends in
+                    // white space, so the bar needs little above it.
+                    // (Its tooltip is a system one and needs no room
+                    // reserved.)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 2)
+                    .padding(.bottom, 6)
                 }
 
                 ForEach(visibleEntries) { entry in
@@ -168,8 +163,7 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
                         },
                         onMoveTime: {
                             onMoveEntry?(entry)
-                        },
-                        compact: band
+                        }
                     )
                 }
             })
@@ -186,8 +180,8 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
                 .fill(YieldColors.border)
                 .frame(height: 1)
                 // An open band is full-width, so its closing rule is too.
-                .padding(.leading, separatorInset && !(Layout.usesBandDrawer && isExpanded) ? 19 : 0)
-                .padding(.trailing, separatorInset && !(Layout.usesBandDrawer && isExpanded) ? 16 : 0)
+                .padding(.leading, separatorInset && !isExpanded ? 19 : 0)
+                .padding(.trailing, separatorInset && !isExpanded ? 16 : 0)
         }
         // Clip the row's content to its own bounds so that during
         // list-level height transitions (e.g. switching tabs / weeks
@@ -209,31 +203,25 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
         }
     }
 
-    /// The drawer's container. Editorial: nothing — its entries are
-    /// full-width rows. Band layouts: the same grey the open header
-    /// takes, edge to edge, so the project and its entries are one
-    /// block. The row's edge line (green on the running project)
-    /// carries on down the drawer's side.
-    @ViewBuilder
+    /// The drawer's container: the same grey the open header takes,
+    /// edge to edge, so the project and its entries are one block. The
+    /// row's edge line (green on the running project) carries on down
+    /// the drawer's side.
     private func drawerChrome<Content: View>(_ content: Content) -> some View {
-        if Layout.usesBandDrawer {
-            content
-                // The day bar and the entries each pad themselves by 8
-                // horizontally (the entries' hover highlight needs the
-                // room); these bring them to the project name's margin
-                // (19pt) and the figures' right edge (16pt).
-                .padding(.leading, 11)
-                .padding(.trailing, 8)
-                .padding(.bottom, 8)
-                .background(YieldColors.surfaceDefault)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(Layout.statusLineColor(project))
-                        .frame(width: 3)
-                }
-        } else {
-            content
-        }
+        content
+            // The day bar and the entries each pad themselves by 8
+            // horizontally (the entries' hover highlight needs the
+            // room); these bring them to the project name's margin
+            // (19pt) and the figures' right edge (16pt).
+            .padding(.leading, 11)
+            .padding(.trailing, 8)
+            .padding(.bottom, 8)
+            .background(YieldColors.surfaceDefault)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(ProjectRowHeader.statusLineColor(project))
+                    .frame(width: 3)
+            }
     }
 
     /// Builder-style setter for `separatorInset`, so the list can set
@@ -246,11 +234,8 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
 
     // MARK: - Project Header
 
-    /// The header: status stripe, then the layout's two columns with
-    /// the hover-action zone wrapped around the time column. `Layout`
-    /// is a type parameter chosen by the parent (see `ProjectRowLayout`).
-    /// Everything below the header — drawer, hover actions, menus,
-    /// gestures — is shared by both layouts.
+    /// The header: status stripe, then `ProjectRowHeader`'s two columns
+    /// with the hover-action zone wrapped around the time column.
     private var projectHeader: some View {
         HStack(alignment: .center, spacing: 0) {
             // Left colored line
@@ -262,7 +247,7 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
                     ForecastNotesIcon(notes: notes)
                 }
 
-                Layout.leftColumn(headerContext)
+                ProjectRowHeader.leftColumn(headerContext)
 
                 Spacer(minLength: 8)
 
@@ -275,13 +260,13 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
                 // popover (popovers inside MenuBarExtra panels cause
                 // window resize jumps).
                 rightZone {
-                    Layout.timeColumn(headerContext)
+                    ProjectRowHeader.timeColumn(headerContext)
                 }
             }
             .padding(.leading, 16)
             .padding(.trailing, 16)
         }
-        .frame(height: project.isForecasted ? YieldDimensions.projectRowForecastedHeight : YieldDimensions.projectRowDefaultHeight)
+        .frame(height: YieldDimensions.projectRowHeight)
     }
 
     private var headerContext: ProjectRowHeaderContext {
@@ -295,8 +280,8 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
     }
 
     /// Right-side zone: the time column plus the hover-revealed quick
-    /// actions. Shared by both header layouts so the two-stage reveal
-    /// (row hover peeks, zone hover reveals) is one implementation.
+    /// actions, with the two-stage reveal (row hover peeks, zone hover
+    /// reveals).
     private func rightZone<Column: View>(@ViewBuilder column: () -> Column) -> some View {
         HStack(spacing: 0) {
             column()
@@ -487,16 +472,12 @@ struct ProjectRowView<Layout: ProjectRowLayout>: View {
 
     private var statusLine: some View {
         Rectangle()
-            .fill(Layout.statusLineColor(project))
+            .fill(ProjectRowHeader.statusLineColor(project))
             .frame(width: 3)
             .frame(maxHeight: .infinity)
     }
 }
 
-// Shared hours:minutes formatter used by ProjectRowView and TaskEntryRowView
-private func formatHM(_ hours: Double) -> String {
-    ThemeStore.shared.theme.duration(Swift.abs(hours))
-}
 
 // MARK: - Progress Bar
 
@@ -731,7 +712,7 @@ struct SegmentedProgressBarView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 2))
                 .opacity(cellOpacity(for: cell))
                 .animation(.easeInOut(duration: 0.2), value: selectedDay)
-                .help("\(cell.label): \(formatHMColon(cell.actualHours))")
+                .help("\(cell.label): \(cell.actualHours.formattedColon)")
             }
         }
         .frame(width: totalWidth, height: 8, alignment: .leading)
@@ -748,7 +729,6 @@ struct SegmentedProgressBarView: View {
     }
 
     /// Format hours as "H:MM" (e.g. 3.25 → "3:15"). Tooltip-friendly.
-    private func formatHMColon(_ hours: Double) -> String { hours.formattedColon }
 }
 
 // MARK: - Task Entry Row
@@ -768,10 +748,6 @@ struct TaskEntryRowView: View {
     var onCopyToToday: (() -> Void)? = nil
     /// Today's entries only: move some of this entry's time elsewhere.
     var onMoveTime: (() -> Void)? = nil
-    /// One line — task, then notes in secondary ink — on the band, with
-    /// no hairline between entries and a smaller timer button. The
-    /// System drawer; Editorial keeps the two-line row.
-    var compact: Bool = false
     @State private var isHovered: Bool = false
     /// Second stage of the past-entry quick-action reveal: true when
     /// the cursor is specifically over the trailing action zone (not
@@ -784,8 +760,12 @@ struct TaskEntryRowView: View {
         return false
     }
 
-    /// Width of the "Now" / "Today" / "Mon" column in compact entries.
-    private static let compactDayWidth: CGFloat = 42
+    /// Width of the "Now" / "Today" / "Mon" column, so the times line
+    /// up above one another.
+    private static let dayColumnWidth: CGFloat = 42
+    /// The play/stop button — and the slot every entry reserves at its
+    /// width, so all the rows' columns line up.
+    private static let controlSize: CGFloat = 20
 
     var body: some View {
         // Parse the entry's date once per body pass and derive both
@@ -805,39 +785,16 @@ struct TaskEntryRowView: View {
         return HStack(spacing: 0) {
             // Task details + time info (double-click to edit)
             HStack {
-                if compact {
-                    // Task, then notes, as one truncating line: the
-                    // notes are what gives way when space is short.
-                    (Text(entry.taskName)
-                        .font(YieldFonts.titleSmall)
-                        .foregroundStyle(YieldColors.textPrimary)
-                     + Text(hasNotes ? "  ·  \(entry.notes ?? "")" : "")
-                        .font(YieldFonts.rowSubtitle)
-                        .foregroundStyle(YieldColors.textSecondary))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                } else {
-                    VStack(alignment: .leading, spacing: hasNotes ? 6 : 0) {
-                        Text(entry.taskName)
-                            .font(YieldFonts.titleSmall)
-                            .foregroundStyle(YieldColors.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .frame(width: 226, alignment: .leading)
-
-                        if let notes = entry.notes, !notes.isEmpty {
-                            Text(notes)
-                                .font(YieldFonts.labelNote)
-                                .foregroundStyle(YieldColors.textSecondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                                // The letter-spacing was tuned for Editorial's
-                                // DM Sans italic; the system font doesn't want it.
-                                .tracking(ThemeStore.shared.theme.usesRefreshedLayout ? 0 : 0.36)
-                        }
-                    }
-                    .frame(width: 268, alignment: .leading)
-                }
+                // Task, then notes, as one truncating line: the notes
+                // are what gives way when space is short.
+                (Text(entry.taskName)
+                    .font(YieldFonts.titleSmall)
+                    .foregroundStyle(YieldColors.textPrimary)
+                 + Text(hasNotes ? "  ·  \(entry.notes ?? "")" : "")
+                    .font(YieldFonts.rowSubtitle)
+                    .foregroundStyle(YieldColors.textSecondary))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
                 Spacer()
 
@@ -855,13 +812,13 @@ struct TaskEntryRowView: View {
                             .help("Submitted in Harvest, so it can’t be changed")
                     }
 
-                    Text(formatHoursMinutes(entry.hours))
+                    Text(RowFormat.colon(entry.hours))
                         .font(YieldFonts.monoXS)
                         .foregroundStyle(entry.isRunning ? YieldColors.greenAccent : YieldColors.textSecondary)
 
                     if entry.isRunning {
                         Group {
-                            if ThemeStore.shared.theme.usesRefreshedLayout {
+                            if ThemeStore.shared.theme.usesKitStyle {
                                 YieldBadge(text: "Now", tint: YieldColors.greenAccent, ink: YieldColors.System.greenInk)
                             } else {
                                 Text("Now")
@@ -873,10 +830,9 @@ struct TaskEntryRowView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: YieldRadius.button))
                             }
                         }
-                            // Compact: badge and day label share a
-                            // column width so the times line up above
-                            // one another.
-                            .frame(minWidth: compact ? Self.compactDayWidth : nil, alignment: .trailing)
+                            // Badge and day label share a column width
+                            // so the times line up above one another.
+                            .frame(minWidth: Self.dayColumnWidth, alignment: .trailing)
                     } else {
                         Text(formatDayLabel(for: parsedDate))
                             .font(YieldFonts.monoXS)
@@ -888,7 +844,7 @@ struct TaskEntryRowView: View {
                             // padding — it needs it for its background pill.)
                             .padding(.leading, 4)
                             .padding(.vertical, 2)
-                            .frame(minWidth: compact ? Self.compactDayWidth : nil, alignment: .trailing)
+                            .frame(minWidth: Self.dayColumnWidth, alignment: .trailing)
                     }
                 }
             }
@@ -939,10 +895,10 @@ struct TaskEntryRowView: View {
 
                 Button(action: { onToggleTimer?() }) {
                     // System: outlined glyphs, matching the banner's controls.
-                    Image(systemName: ThemeStore.shared.theme.usesCircularControls
+                    Image(systemName: ThemeStore.shared.theme.usesKitStyle
                         ? (entry.isRunning ? "stop" : "play")
                         : (entry.isRunning ? "stop.fill" : "play.fill"))
-                        .font(ThemeStore.shared.theme.usesCircularControls
+                        .font(ThemeStore.shared.theme.usesKitStyle
                             ? .system(size: 11, weight: .semibold)
                             : .system(size: 10))
                 }
@@ -952,20 +908,20 @@ struct TaskEntryRowView: View {
                     // button — primary glyph on a primary tint.
                     // Stop is neutral there too, as it is on the timer bar;
                     // the green time and "Now" badge already say it's running.
-                    foregroundColor: ThemeStore.shared.theme.usesRefreshedLayout
+                    foregroundColor: ThemeStore.shared.theme.usesKitStyle
                         ? (entry.isRunning ? YieldColors.textSecondary : YieldColors.controlAccent)
                         : (entry.isRunning ? YieldColors.greenAccent : YieldColors.textSecondary),
                     destructiveOnHover: entry.isRunning,
-                    size: compact ? 20 : YieldDimensions.timerButtonSize
+                    size: Self.controlSize
                 ))
                 .disabledWhenHarvestDown(isHarvestDown)
                 .padding(.leading, 8)
             } else if isToday && !isReadOnly {
-                // Submitted today: nothing to restart or move. Compact
-                // keeps the play button's slot so the columns line up.
+                // Submitted today: nothing to restart or move. Keeps
+                // the play button's slot so the columns line up.
                 Color.clear
-                    .frame(width: compact ? 20 : 0, height: 0)
-                    .padding(.leading, compact ? 8 : 0)
+                    .frame(width: Self.controlSize, height: 0)
+                    .padding(.leading, 8)
             } else if !isReadOnly {
                 // Past-day entry in the current week: quick-start that
                 // copies project + task + note onto a fresh, immediately-
@@ -1003,14 +959,12 @@ struct TaskEntryRowView: View {
                     .allowsHitTesting(isActionZoneHovered)
                     .help("Continue today")
                 }
-                // Compact: the slot is always reserved, at the play/stop
-                // button's width, so past-day entries keep their times
-                // and day labels in the same columns as today's.
-                .frame(width: compact ? 20 : ((isHovered || isActionZoneHovered) ? 22 : 0), alignment: .trailing)
+                // The slot is always reserved, at the play/stop button's
+                // width, so past-day entries keep their times and day
+                // labels in the same columns as today's.
+                .frame(width: Self.controlSize, alignment: .trailing)
                 .clipped()
-                // 8pt gap before the zone, but only while it has width — keeps
-                // the day-label column flush right when the zone is collapsed.
-                .padding(.leading, (compact || isHovered || isActionZoneHovered) ? 8 : 0)
+                .padding(.leading, 8)
                 // Grow the hit area to full row height so the cursor
                 // doesn't fall out of the zone above/below the icon,
                 // matching the header's action-zone behavior.
@@ -1023,7 +977,13 @@ struct TaskEntryRowView: View {
                 }
             }
         }
-        .modifier(EntryRowChrome(compact: compact, isHovered: isHovered))
+        // The entries' hover highlight: a rounded wash inside the band.
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(isHovered ? YieldColors.surfaceActive : Color.clear)
+        )
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.1)) { isHovered = hovering }
         }
@@ -1067,16 +1027,6 @@ struct TaskEntryRowView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) {
-            // Compact entries sit on the band and need no rule between them.
-            Rectangle()
-                .fill(YieldColors.border)
-                .frame(height: compact ? 0 : 1)
-        }
-    }
-
-    private func formatHoursMinutes(_ hours: Double) -> String {
-        formatHM(hours)
     }
 
     private static let dayFormatter: DateFormatter = {
@@ -1091,31 +1041,5 @@ struct TaskEntryRowView: View {
         guard let date else { return entry.date }
         if Calendar.current.isDateInToday(date) { return "Today" }
         return Self.dayFormatter.string(from: date)
-    }
-}
-
-/// Padding and hover fill for a drawer entry. The two branches are
-/// separate on purpose: the full-width one is the original modifier
-/// chain, untouched, so Editorial's drawer can't drift.
-private struct EntryRowChrome: ViewModifier {
-    let compact: Bool
-    let isHovered: Bool
-
-    func body(content: Content) -> some View {
-        if compact {
-            content
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(isHovered ? YieldColors.surfaceActive : Color.clear)
-                )
-        } else {
-            content
-                .padding(.leading, 32)
-                .padding(.trailing, 16)
-                .padding(.vertical, 12)
-                .background(isHovered ? YieldColors.surfaceDefault : Color.clear)
-        }
     }
 }

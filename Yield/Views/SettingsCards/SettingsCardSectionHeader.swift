@@ -13,7 +13,7 @@ struct SettingsCardSectionHeader: View {
     }
 
     var body: some View {
-        if SettingsStyle.refreshed {
+        if SettingsStyle.kit {
             band
         } else {
             card

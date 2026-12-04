@@ -94,11 +94,6 @@ struct ProjectStatus: Identifiable {
         remainingHours < 0
     }
 
-    var remainingFormatted: String {
-        let suffix = isOver ? "over this week" : "remaining this week"
-        return "\(Swift.abs(remainingHours).formattedHoursMinutes) \(suffix)"
-    }
-
     var isForecasted: Bool {
         bookedHours > 0
     }
@@ -163,8 +158,8 @@ extension Double {
         return "\(isNegative ? "-" : "")\(h):\(String(format: "%02d", m))"
     }
 
-    /// `"Hh MMm"` — long form used in row times, remaining-hours
-    /// labels, and the duplicate banner.
+    /// `"Hh MMm"` — long form for a duration inside a sentence: the
+    /// timer form's "already has 1h 30m today" banners.
     var formattedHoursMinutes: String {
         let (h, m) = roundedHM
         return "\(h)h \(String(format: "%02d", m))m"

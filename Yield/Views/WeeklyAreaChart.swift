@@ -1,14 +1,15 @@
 import Charts
 import SwiftUI
 
-/// The System theme's weekly chart: the stacked area the app has always
-/// had, dressed in the validated palette with a hover layer.
+/// The weekly chart, in either theme: the stacked area the app has
+/// always had, dressed in the theme's validated palette with a hover
+/// layer.
 ///
 /// Form is the original — smoothed, stacked, edge-to-edge — kept by
 /// choice for how it looks. What's new is around it: eight fixed,
 /// validated series hues (see `YieldChartColors`), solid hairline
 /// gridlines, a hover rule that shows the day's per-project breakdown
-/// in a tooltip inside the chart frame, and 8pt square legend swatches.
+/// in a tooltip inside the chart frame, and 8pt legend swatches.
 /// Text never wears a series color.
 struct WeeklyAreaChart: View {
     struct Series: Identifiable {
@@ -225,7 +226,7 @@ struct WeeklyAreaChart: View {
                     .font(YieldFonts.label(10, weight: .semibold))
                     .foregroundStyle(YieldColors.textPrimary)
                 Spacer(minLength: 12)
-                Text(ThemeStore.shared.theme.duration(dayTotal(day)))
+                Text(dayTotal(day).formattedColon)
                     .font(YieldFonts.mono(10, weight: .medium))
                     .foregroundStyle(YieldColors.textPrimary)
             }
@@ -237,7 +238,7 @@ struct WeeklyAreaChart: View {
                         .foregroundStyle(YieldColors.textSecondary)
                         .lineLimit(1)
                     Spacer(minLength: 12)
-                    Text(ThemeStore.shared.theme.duration(h))
+                    Text(h.formattedColon)
                         .font(YieldFonts.mono(10))
                         .foregroundStyle(YieldColors.textSecondary)
                 }
@@ -278,9 +279,9 @@ struct WeeklyAreaChart: View {
     }
 }
 
-/// Legend for the System chart: an 8pt square swatch, then a
-/// `ChartLegendRow`. Clicking isolates a series; clicking it again
-/// clears.
+/// The chart's legend: a swatch — an 8pt square in System, a dot in
+/// Editorial — then a `ChartLegendRow`. Clicking isolates a series;
+/// clicking it again clears.
 struct WeeklyChartLegend: View {
     let series: [WeeklyAreaChart.Series]
     let isolatedId: Int?
@@ -292,7 +293,7 @@ struct WeeklyChartLegend: View {
             ForEach(series) { s in
                 Button { onSelect(s.id) } label: {
                     ChartLegendRow(title: s.label ?? s.name, subtitle: s.client, hours: s.hours) {
-                        RoundedRectangle(cornerRadius: 2)
+                        RoundedRectangle(cornerRadius: ThemeStore.shared.theme.usesKitStyle ? 2 : 4)
                             .fill(s.color)
                             .frame(width: 8, height: 8)
                     }
@@ -338,7 +339,7 @@ struct ChartLegendRow<Swatch: View>: View {
                 }
             }
             Spacer(minLength: 6)
-            Text(ThemeStore.shared.theme.duration(hours))
+            Text(hours.formattedColon)
                 .font(YieldFonts.mono(size))
                 .foregroundStyle(YieldColors.textSecondary)
                 .fixedSize()

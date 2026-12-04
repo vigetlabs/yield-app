@@ -150,7 +150,7 @@ private struct NativePopUpButton: NSViewRepresentable {
         item.attributedTitle = NSAttributedString(
             // System writes group names as it writes client names
             // everywhere else: in their own case.
-            string: ThemeStore.shared.theme.usesRefreshedLayout ? label : label.uppercased(),
+            string: ThemeStore.shared.theme.usesKitStyle ? label : label.uppercased(),
             attributes: [
                 .font: font,
                 .foregroundColor: NSColor.secondaryLabelColor,
