@@ -15,7 +15,7 @@
           <li><strong>The week at a glance.</strong> Each day in the header has a small bar against your daily target, and the week shows its total against your weekly hours.</li>
           <li><strong>The timer bar stays put.</strong> With nothing running it shows what you've logged today, so the list no longer jumps when a timer starts or stops. The dot beside the running timer is gone.</li>
           <li><strong>The weekly chart.</strong> Editorial now has the stacked chart, with a tooltip for each day's hours by project.</li>
-          <li><strong>One way to write time.</strong> Times read <em>6:30</em> everywhere, in both themes, as in the menu bar and Harvest. Editorial's <em>6h 30m</em>, bare <em>18h</em> and <em>1d 4h</em> for time off are gone.</li>
+          <li><strong>One way to write time.</strong> Hours in the list, the timer bar and the chart read <em>6:30</em> in both themes, as in the menu bar and Harvest. Editorial's <em>6h 30m</em>, bare <em>18h</em> and <em>1d 4h</em> for time off are gone.</li>
         </ul>
       ]]></description>
       <enclosure
