@@ -3,6 +3,28 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.9.0</title>
+      <sparkle:version>73</sparkle:version>
+      <sparkle:shortVersionString>1.9.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Editorial catches up with System.</strong> The two themes now have the same features; only the look differs. Editorial keeps its serif names, mono figures, square controls and green.</li>
+          <li><strong>Projects grouped by client.</strong> Each client gets a band, with its projects underneath. Every row leads with the hours you've logged against what's booked (<em>4:25 / 18:00</em>), and the line under the name says what's left (<em>13:35 left</em>) or how far over you are.</li>
+          <li><strong>An open project is one block.</strong> Its entries sit on a grey band under the header, one line each: task, then notes.</li>
+          <li><strong>The week at a glance.</strong> Each day in the header has a small bar against your daily target, and the week shows its total against your weekly hours.</li>
+          <li><strong>The timer bar stays put.</strong> With nothing running it shows what you've logged today, so the list no longer jumps when a timer starts or stops. The dot beside the running timer is gone.</li>
+          <li><strong>The weekly chart.</strong> Editorial now has the stacked chart, with a tooltip for each day's hours by project.</li>
+          <li><strong>One way to write time.</strong> Times read <em>6:30</em> everywhere, in both themes, as in the menu bar and Harvest. Editorial's <em>6h 30m</em>, bare <em>18h</em> and <em>1d 4h</em> for time off are gone.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.9.0/Yield-1.9.0.zip"
+        sparkle:edSignature="rx3iFMmWRHwB4D4Q2Cwr91HcVPgvpK7zphOmZzILRg5riKayH0lp/CvCvLXdjApwtHGkxpXLZurSKiTUvHWCAQ=="
+        length="3492523"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.8.2</title>
       <sparkle:version>72</sparkle:version>
       <sparkle:shortVersionString>1.8.2</sparkle:shortVersionString>
