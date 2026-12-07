@@ -3,6 +3,23 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.10.0</title>
+      <sparkle:version>74</sparkle:version>
+      <sparkle:shortVersionString>1.10.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Desktop widgets.</strong> Yield now has widgets for your desktop and Notification Center. <em>Timer</em> (small) shows the running timer with pause, resume and stop. <em>This Week</em> (medium and large) adds today's entries and the week by day. With nothing running, a widget shows what you've logged today and has a button to start a new timer. Add them from Edit Widgets; Yield needs to be running for them to stay current.</li>
+          <li><strong>This week's bookings in the header.</strong> Each day's bar now has a faint segment behind it for what Forecast booked that day, time off included, so you can see what's still ahead before you log it. The week's bar does the same against your weekly hours. Hover the week for the total (<em>36:00 booked of 40:00</em>), or a day for its own.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.10.0/Yield-1.10.0.zip"
+        sparkle:edSignature="0iZwhjCOQIIBRvBuhRvD610z44c+Dg4CDBG1ukiN4pb0xjw5GhYf0rQsSVLUyUV1fhND0SJP+/yDfZpQ7B0DCw=="
+        length="4138237"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.9.0</title>
       <sparkle:version>73</sparkle:version>
       <sparkle:shortVersionString>1.9.0</sparkle:shortVersionString>
