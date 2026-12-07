@@ -282,6 +282,13 @@
     .log-title { display: block; font-weight: 600; font-size: 18px; transition: color 120ms ease; }
     .log-sub { display: block; color: var(--text-3); font-size: 15px; }
 
+    /* FAQ */
+    .faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 56px; border-top: 1px solid var(--edge); }
+    .faq > div { padding: 28px 0; border-bottom: 1px solid var(--edge); }
+    .faq h3 { margin: 0 0 8px; font-size: 19px; }
+    .faq p { margin: 0; color: var(--text-3); font-size: 15px; }
+    @media (max-width: 640px) { .faq { grid-template-columns: 1fr; } }
+
     /* Closing CTA */
     .closing { position: relative; padding-bottom: 140px; }
     .closing .glow { top: 40px; width: 700px; max-width: 90%; height: 300px; opacity: 0.14; filter: blur(110px); }
@@ -329,6 +336,78 @@
     .foot-col a { color: var(--text-3); text-decoration: none; }
     .foot-col a:hover { color: var(--text); }
   </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is Yield?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A free Mac menu bar app for people who plan in Forecast and track time in Harvest. For every project this week it subtracts the hours you've logged from the hours you're booked, and keeps the answer in the menu bar, with timers one click away."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need both Harvest and Forecast?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Yield needs a Harvest account with Forecast turned on. You sign in once with Harvest, and Forecast comes along on the same login."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is it free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Yield is free and open source under the MIT licence, made by Viget. There's no Yield account, trial or subscription."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which Macs does it run on?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Any Mac on macOS 14 Sonoma or later. Download it from GitHub; it's signed and notarized by Apple, and it updates itself."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Yield change anything in Harvest or Forecast?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It only reads Forecast. In Harvest it does what you ask it to: start, pause, stop and edit timers, and add, move or delete time entries."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What data leaves my Mac?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Only requests to Harvest, Forecast and, if you connect it, Google Calendar, plus a daily check for updates. Your sign-in stays in the macOS Keychain. There are no analytics and no server of ours."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it work with Google Calendar?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "If you connect it. With read-only access to your primary calendar, Yield offers to start a timer when a meeting begins, counts down to your next one in the menu bar, and shows each day's meetings on a timeline."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Are there widgets?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, since 1.10. The Timer and This Week widgets show the running timer, today and the week on your desktop or in Notification Center, with pause, resume and stop. Yield needs to be running to keep them current."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header class="wrap nav">
@@ -340,6 +419,7 @@
       <a href="#how">How it works</a>
       <a href="#features">Features</a>
       <a href="#changelog">Changelog</a>
+      <a href="#faq">FAQ</a>
       <a href="https://github.com/vigetlabs/yield-app">GitHub</a>
     </nav>
     <a class="btn" href="https://github.com/vigetlabs/yield-app/releases/latest">
@@ -587,6 +667,46 @@
       </div>
     </section>
 
+    <section id="faq" class="wrap" style="padding-bottom: 140px">
+      <div class="log-head" data-reveal>
+        <h2>Questions, answered.</h2>
+        <a href="https://github.com/vigetlabs/yield-app/issues">Ask another →</a>
+      </div>
+      <div class="faq">
+        <div data-reveal>
+          <h3>What is Yield?</h3>
+          <p>A free Mac menu bar app for people who plan in Forecast and track time in Harvest. For every project this week it subtracts the hours you've logged from the hours you're booked, and keeps the answer in the menu bar, with timers one click away.</p>
+        </div>
+        <div data-reveal>
+          <h3>Do I need both Harvest and Forecast?</h3>
+          <p>Yes. Yield needs a Harvest account with Forecast turned on. You sign in once with Harvest, and Forecast comes along on the same login.</p>
+        </div>
+        <div data-reveal>
+          <h3>Is it free?</h3>
+          <p>Yes. Yield is free and open source under the MIT licence, made by Viget. There's no Yield account, trial or subscription.</p>
+        </div>
+        <div data-reveal>
+          <h3>Which Macs does it run on?</h3>
+          <p>Any Mac on macOS 14 Sonoma or later. Download it from GitHub; it's signed and notarized by Apple, and it updates itself.</p>
+        </div>
+        <div data-reveal>
+          <h3>Does Yield change anything in Harvest or Forecast?</h3>
+          <p>It only reads Forecast. In Harvest it does what you ask it to: start, pause, stop and edit timers, and add, move or delete time entries.</p>
+        </div>
+        <div data-reveal>
+          <h3>What data leaves my Mac?</h3>
+          <p>Only requests to Harvest, Forecast and, if you connect it, Google Calendar, plus a daily check for updates. Your sign-in stays in the macOS Keychain. There are no analytics and no server of ours. <a href="/privacy">Read the privacy details</a>.</p>
+        </div>
+        <div data-reveal>
+          <h3>Does it work with Google Calendar?</h3>
+          <p>If you connect it. With read-only access to your primary calendar, Yield offers to start a timer when a meeting begins, counts down to your next one in the menu bar, and shows each day's meetings on a timeline.</p>
+        </div>
+        <div data-reveal>
+          <h3>Are there widgets?</h3>
+          <p>Yes, since 1.10. The Timer and This Week widgets show the running timer, today and the week on your desktop or in Notification Center, with pause, resume and stop. Yield needs to be running to keep them current.</p>
+        </div>
+      </div>
+    </section>
     <section class="wrap closing">
       <div class="glow" aria-hidden="true"></div>
       <div class="closing-card" data-reveal="rise">
