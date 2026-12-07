@@ -253,12 +253,13 @@
     .styles-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 48px; }
     .styles-head h2 { font-size: clamp(34px, 4vw, 48px); max-width: 560px; }
     .styles-head p { margin: 0; color: var(--text-2); max-width: 420px; }
-    .style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-    .style-card { padding: 28px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--edge); }
-    .style-demo { height: 64px; border-radius: 10px; background: #1C1E20; display: flex; align-items: center; justify-content: center; }
+    /* No box: each style reads like a details item below, flush with
+       the same edge, its menu bar strip standing where the icon does. */
+    .style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 48px 40px; }
+    .style-demo { height: 64px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--edge-strong); display: flex; align-items: center; justify-content: center; }
     .style-demo .bar-item { gap: 5px; }
-    .style-card h3 { margin: 18px 0 2px; font-family: 'Inter', sans-serif; font-size: 17px; }
-    .style-card p { margin: 0; font-size: 14px; color: var(--text-3); }
+    .style-card h3 { margin: 18px 0 6px; font-size: 19px; }
+    .style-card p { margin: 0; font-size: 15px; color: var(--text-3); }
     .week-bars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 14px; }
     .week-bars i { position: relative; display: block; width: 4px; height: 14px; border-radius: 1px; background: var(--bar-dim); overflow: hidden; }
     .week-bars i b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 1px; background: var(--bar-ink); }
