@@ -68,6 +68,9 @@ enum YieldColors {
     /// Fill for today's bar in the day strip, and the week's, while no
     /// timer runs. System's control blue; Editorial's ink.
     static var dayBarToday: Color     { theme == .editorial ? Editorial.onBackground.opacity(0.75) : System.controlFill }
+    /// What Forecast booked, behind a day strip bar's fill: a step up
+    /// from the empty track, well short of a logged fill.
+    static var bookedGhost: Color     { onBackground.opacity(0.16) }
     static var textPrimary: Color     { theme == .editorial ? Editorial.textPrimary : System.textPrimary }
     static var textSecondary: Color   { theme == .editorial ? Editorial.textSecondary : System.textSecondary }
     static var surfaceDefault: Color  { theme == .editorial ? Editorial.surfaceDefault : System.surfaceDefault }

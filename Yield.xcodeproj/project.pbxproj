@@ -105,6 +105,7 @@
 		99ED0D0543AAE1B074741BC6 /* DMSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C89FF347DAA4997B5AD9B507 /* DMSans-Medium.ttf */; };
 		9BBE9DF79CCC087219DEE6E4 /* ScheduleStripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B85A14E43E999D86D92B17 /* ScheduleStripView.swift */; };
 		9C4DF783011FD3DDA1DD5FE7 /* GoogleCalendarServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFBABFB27E0104E4DF4161C /* GoogleCalendarServiceTests.swift */; };
+		9D4BD53E5734D6B7D415F0E6 /* WeekBookedTotalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DFA662A98E85A36143623A4 /* WeekBookedTotalTests.swift */; };
 		A0D5FB56C0B51BFF22538E58 /* CollectionHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF6E15FF24B7AC8DA90E755 /* CollectionHelpers.swift */; };
 		A128C420B393CA51F5510DBC /* WeekDayBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27EC157B9E485AABFE77ACBF /* WeekDayBarView.swift */; };
 		A138E3ABF888045AB8F58BBC /* GoogleCalendarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12B153EDC6B898354DF10F1A /* GoogleCalendarModels.swift */; };
@@ -240,6 +241,7 @@
 		7C5F5D6314DDCF74E5EB6BC6 /* ForecastNotesIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastNotesIcon.swift; sourceTree = "<group>"; };
 		7D36740B541087CF8E41EEDC /* QuickPicks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPicks.swift; sourceTree = "<group>"; };
 		7D82E94BE25606A6DD64ACB3 /* MeetingCountdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingCountdownTests.swift; sourceTree = "<group>"; };
+		7DFA662A98E85A36143623A4 /* WeekBookedTotalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekBookedTotalTests.swift; sourceTree = "<group>"; };
 		7F93262C6A2A274DE932502F /* ScratchDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchDefaults.swift; sourceTree = "<group>"; };
 		816D70CD84733B4073B116A5 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		82BA76EB59241974EF71AF53 /* DropdownPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropdownPicker.swift; sourceTree = "<group>"; };
@@ -446,6 +448,7 @@
 				01B3A23B293BC2855B3ED1EF /* ThemeTests.swift */,
 				E1350494431A405E6124039A /* TimerMoveTests.swift */,
 				EBCE6580387BF2264E6489BC /* TroubleshootingTests.swift */,
+				7DFA662A98E85A36143623A4 /* WeekBookedTotalTests.swift */,
 				ECA5EC573FC6EC90C17F3752 /* WidgetSnapshotTests.swift */,
 			);
 			path = YieldTests;
@@ -767,6 +770,7 @@
 				5F17D1FE3BB307674CB8D130 /* ThemeTests.swift in Sources */,
 				E2096B4873D09ACA62B6ABCA /* TimerMoveTests.swift in Sources */,
 				69F948DD5F12CC623F3296D8 /* TroubleshootingTests.swift in Sources */,
+				9D4BD53E5734D6B7D415F0E6 /* WeekBookedTotalTests.swift in Sources */,
 				CFE27A73D9D0923D0F889E20 /* WidgetSnapshotTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

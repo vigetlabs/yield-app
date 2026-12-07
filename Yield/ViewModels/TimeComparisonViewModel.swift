@@ -64,6 +64,9 @@ final class TimeComparisonViewModel {
         /// see `SubmittedDays` for how empty days are judged. Drives
         /// the lock icon in the weekday strip.
         let isLocked: Bool
+        /// What Forecast booked for the day, time off included — drawn
+        /// as a ghost behind the day's bar.
+        var bookedHours: Double = 0
     }
 
     /// Summary of Forecast time-off bookings for the current week. Forecast
@@ -701,6 +704,13 @@ final class TimeComparisonViewModel {
             ?? DateHelpers.formattedWeekRange(offset: weekOffset)
     }
 
+    /// The displayed week's Forecast bookings, time off included — what
+    /// the day strip's ghost bars add up to. Nil when nothing is booked.
+    var displayedWeekBookedHours: Double? {
+        let booked = displayedDailyHours.reduce(0) { $0 + $1.bookedHours }
+        return booked > 0 ? booked : nil
+    }
+
     var displayedDailyHours: [DayHours] {
         if weekOffset == 0 { return dailyHours }
         if let snap = weekSnapshots[weekOffset] { return snap.dailyHours }
@@ -804,6 +814,7 @@ final class TimeComparisonViewModel {
     private var cachedProjectMap: [Int: ForecastProject] = [:]
     private var cachedClientMap: [Int: ForecastClient] = [:]
     private var cachedTimeOffBlock: TimeOffBlock?
+    private var cachedBookedByDate: [String: Double] = [:]
     private var cachedForecastNotes: [Int: String] = [:]
     /// The Forecast Time Off project ID, cached from the first successful
     /// refresh. Used to scope the "Everyone" (company holidays) query
@@ -1492,6 +1503,7 @@ final class TimeComparisonViewModel {
         cachedProjectMap = [:]
         cachedClientMap = [:]
         cachedTimeOffBlock = nil
+        cachedBookedByDate = [:]
         cachedForecastNotes = [:]
         cachedHarvestUserId = nil
         cachedForecastPersonId = nil
@@ -2915,6 +2927,35 @@ final class TimeComparisonViewModel {
         return collected.mapValues { $0.joined(separator: "\n\n") }
     }
 
+    /// Forecast's bookings per day (YYYY-MM-DD), time off included. A
+    /// full day off (allocation 0) counts as `fullDayHours`. Weekdays
+    /// only — the days a project's booked total counts — so a week's
+    /// days add up to its bookings plus its time off.
+    static func bookedHoursByDate(
+        assignments: [ForecastAssignment],
+        timeOffProjectId: Int?,
+        weekDays: [(date: Date, str: String)],
+        fullDayHours: Double
+    ) -> [String: Double] {
+        let calendar = Calendar.current
+        var booked: [String: Double] = [:]
+        for assignment in assignments {
+            guard assignment.projectId != nil,
+                  let aStart = DateHelpers.dateFormatter.date(from: assignment.startDate),
+                  let aEnd = DateHelpers.dateFormatter.date(from: assignment.endDate) else { continue }
+            let allocationSeconds = assignment.allocation ?? 0
+            let isTimeOff = assignment.projectId == timeOffProjectId
+            let hoursPerDay = (isTimeOff && allocationSeconds == 0)
+                ? fullDayHours
+                : Double(allocationSeconds) / 3600.0
+            for (day, dateStr) in weekDays
+            where day >= aStart && day <= aEnd && !calendar.isDateInWeekend(day) {
+                booked[dateStr, default: 0] += hoursPerDay
+            }
+        }
+        return booked
+    }
+
     private static func computeTimeOffBlock(
         assignments: [ForecastAssignment],
         timeOffProjectId: Int?,
@@ -3484,6 +3525,12 @@ final class TimeComparisonViewModel {
                 assignments: allAssignments,
                 timeOffProjectId: timeOffProjectId
             )
+            let bookedByDate = Self.bookedHoursByDate(
+                assignments: allAssignments,
+                timeOffProjectId: timeOffProjectId,
+                weekDays: DateHelpers.weekDays(starting: weekBounds.start),
+                fullDayHours: dailyHoursTarget
+            )
             for assignment in allAssignments {
                 guard let projectId = assignment.projectId,
                       projectId != timeOffProjectId else { continue }
@@ -3515,6 +3562,7 @@ final class TimeComparisonViewModel {
             cachedProjectMap = projectMap
             cachedClientMap = clientMap
             cachedTimeOffBlock = timeOffBlock
+            cachedBookedByDate = bookedByDate
             cachedForecastNotes = notesByForecastProject
 
             applyRefreshedData(
@@ -3523,7 +3571,8 @@ final class TimeComparisonViewModel {
                 projectMap: projectMap,
                 clientMap: clientMap,
                 timeOffBlock: timeOffBlock,
-                notesByForecastProject: notesByForecastProject
+                notesByForecastProject: notesByForecastProject,
+                bookedByDate: bookedByDate
             )
             noteFetchSucceeded()
 
@@ -3572,7 +3621,10 @@ final class TimeComparisonViewModel {
         projectMap: [Int: ForecastProject],
         clientMap: [Int: ForecastClient],
         timeOffBlock: TimeOffBlock?,
-        notesByForecastProject: [Int: String]
+        notesByForecastProject: [Int: String],
+        /// Forecast's bookings per day (`bookedHoursByDate`), for the
+        /// day strip's ghost bars.
+        bookedByDate: [String: Double] = [:]
     ) {
         let weekBounds = DateHelpers.currentWeekBounds()
         let todayString = DateHelpers.dateFormatter.string(from: Date())
@@ -3730,7 +3782,8 @@ final class TimeComparisonViewModel {
                     dayLabel: dayLabels[i],
                     hours: hoursByDate[day.str] ?? 0,
                     isToday: calendar.isDateInToday(day.date),
-                    isLocked: lockedDays.contains(day.str)
+                    isLocked: lockedDays.contains(day.str),
+                    bookedHours: bookedByDate[day.str] ?? 0
                 )
             }
 
@@ -3858,7 +3911,8 @@ final class TimeComparisonViewModel {
                 projectMap: cachedProjectMap,
                 clientMap: cachedClientMap,
                 timeOffBlock: cachedTimeOffBlock,
-                notesByForecastProject: cachedForecastNotes
+                notesByForecastProject: cachedForecastNotes,
+                bookedByDate: cachedBookedByDate
             )
             noteFetchSucceeded()
             // Intentionally not updating lastRefreshAt — that tracks hard refreshes
@@ -4130,31 +4184,22 @@ final class TimeComparisonViewModel {
         // Daily hours breakdown for the header's weekday mini-bar.
         // - Past weeks / current (offset ≤ 0): sum of Harvest entries
         //   per day — i.e. tracked time.
-        // - Future weeks (offset > 0): sum of Forecast assignment
-        //   allocations per day, INCLUDING time off (holidays, PTO) so
-        //   the daily and week totals reflect the full booked picture.
-        //   Time-off assignments with allocation=0 (Forecast's "full
-        //   day off" convention) are treated as the user's daily-
-        //   hours target (default 8).
+        // - Future weeks (offset > 0): the day's Forecast bookings,
+        //   time off included (`bookedHoursByDate`).
+        // Every week also carries its bookings for the bars' ghosts.
         let calendar = Calendar.current
         let dayLabels = DateHelpers.weekdayLabels
         let weekDays = DateHelpers.weekDays(starting: weekBounds.start)
 
+        let bookedByDate = bookedHoursByDate(
+            assignments: assignments,
+            timeOffProjectId: timeOffProjectId,
+            weekDays: weekDays,
+            fullDayHours: fullDayHours
+        )
         var hoursByDate: [String: Double] = [:]
         if offset > 0 {
-            for assignment in assignments {
-                guard assignment.projectId != nil,
-                      let aStart = DateHelpers.dateFormatter.date(from: assignment.startDate),
-                      let aEnd = DateHelpers.dateFormatter.date(from: assignment.endDate) else { continue }
-                let allocationSeconds = assignment.allocation ?? 0
-                let isTimeOff = assignment.projectId == timeOffProjectId
-                let hoursPerDay = (isTimeOff && allocationSeconds == 0)
-                    ? fullDayHours
-                    : Double(allocationSeconds) / 3600.0
-                for (day, dateStr) in weekDays where day >= aStart && day <= aEnd && day <= weekBounds.end {
-                    hoursByDate[dateStr, default: 0] += hoursPerDay
-                }
-            }
+            hoursByDate = bookedByDate
         } else {
             for entry in entries {
                 hoursByDate[entry.spentDate, default: 0] += entry.hours
@@ -4168,7 +4213,8 @@ final class TimeComparisonViewModel {
                 dayLabel: dayLabels[i],
                 hours: hoursByDate[day.str] ?? 0,
                 isToday: calendar.isDateInToday(day.date),
-                isLocked: lockedDays.contains(day.str)
+                isLocked: lockedDays.contains(day.str),
+                bookedHours: bookedByDate[day.str] ?? 0
             ))
         }
 
@@ -4283,8 +4329,12 @@ extension TimeComparisonViewModel {
         serviceErrors: [ServiceError]? = nil,
         meetingCountdownMode: MeetingCountdownMode? = nil,
         dayFilter: String? = nil,
-        otherDayCalendarEvents: [String: [CalendarEvent]]? = nil
+        otherDayCalendarEvents: [String: [CalendarEvent]]? = nil,
+        dailyHours: [DayHours]? = nil,
+        timeOffBlock: TimeOffBlock?? = nil
     ) {
+        if let dailyHours { self.dailyHours = dailyHours }
+        if let timeOffBlock { self.timeOffBlock = timeOffBlock }
         if let dayFilter { self.dayFilter = dayFilter }
         if let otherDayCalendarEvents {
             self.otherDayCalendarEvents = otherDayCalendarEvents.mapValues {

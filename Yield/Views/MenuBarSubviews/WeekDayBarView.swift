@@ -83,6 +83,7 @@ struct WeekDayBarView: View {
 
                     DayTargetBar(
                         fraction: barsShowLogged ? displayHours / dailyTarget : 0,
+                        bookedFraction: day.bookedHours / dailyTarget,
                         color: (day.isToday && isCurrent && isAnyTracking)
                             ? YieldStatusColors.under
                             : (day.isToday ? YieldColors.dayBarToday : YieldColors.idleFill)
@@ -106,9 +107,9 @@ struct WeekDayBarView: View {
                         cell.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(isFiltered ? "Show all projects" : "Show only \(day.dayLabel)")
+                    .help(bookedHelp(day.bookedHours, then: isFiltered ? "Show all projects" : "Show only \(day.dayLabel)"))
                 } else {
-                    cell
+                    cell.help(bookedHelp(day.bookedHours))
                 }
             }
 
@@ -133,6 +134,7 @@ struct WeekDayBarView: View {
                 // column lines up with the day bars beside it.
                 DayTargetBar(
                     fraction: barsShowLogged ? weekTotal / max(viewModel.weeklyHoursTarget, 1) : 0,
+                    bookedFraction: (viewModel.displayedWeekBookedHours ?? 0) / max(viewModel.weeklyHoursTarget, 1),
                     color: YieldColors.dayBarToday
                 )
             }
@@ -142,6 +144,10 @@ struct WeekDayBarView: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .help(viewModel.displayedWeekBookedHours.map {
+                "\(formatDayHours($0)) booked of \(formatDayHours(viewModel.weeklyHoursTarget))"
+            } ?? "")
 
             if isCurrent && viewModel.dayFilter != nil {
                 Button {
@@ -160,13 +166,22 @@ struct WeekDayBarView: View {
     }
 
     private func formatDayHours(_ hours: Double) -> String { hours.formattedColon }
+
+    /// A day cell's tooltip: its bookings, then what clicking does.
+    private func bookedHelp(_ booked: Double, then action: String? = nil) -> String {
+        let bookedLine = booked > 0 ? "\(formatDayHours(booked)) booked" : nil
+        return [bookedLine, action].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 /// A small bar showing hours against a target — the day strip's
 /// version of the menu bar's week-bars style. Fills and stops at the
-/// target; the number above it carries any excess.
+/// target; the number above it carries any excess. What Forecast
+/// booked sits behind the fill as a ghost, so the logged time reads
+/// against the plan.
 private struct DayTargetBar: View {
     let fraction: Double
+    var bookedFraction: Double = 0
     let color: Color
 
     private static let width: CGFloat = 30
@@ -175,6 +190,11 @@ private struct DayTargetBar: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(YieldColors.progressTrack)
+            if bookedFraction > 0 {
+                Capsule()
+                    .fill(YieldColors.bookedGhost)
+                    .frame(width: Self.width * CGFloat(min(bookedFraction, 1)))
+            }
             Capsule()
                 .fill(color)
                 .frame(width: Self.width * CGFloat(min(max(fraction, 0), 1)))

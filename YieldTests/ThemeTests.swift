@@ -179,14 +179,20 @@ final class ThemeSnapshotTests: XCTestCase {
             // Drawer entries, which no other render opens: one running now,
             // one finished earlier today, one from an earlier day.
             let today = DateHelpers.dateFormatter.string(from: Date())
-            let monday = DateHelpers.weekDays(starting: DateHelpers.currentWeekBounds().start)[0].str
+            let weekStart = DateHelpers.currentWeekBounds().start
+            let monday = DateHelpers.weekDays(starting: weekStart)[0].str
+            let lastMonday = DateHelpers.weekDays(
+                starting: Calendar.current.date(byAdding: .day, value: -7, to: weekStart)!
+            )[0].str
             let drawerEntries = [
                 TimeEntryInfo(id: 11, harvestProjectId: 1, taskId: 100, taskName: "FED", hours: 1.17, date: today,
                               isRunning: true, notes: "Homepage hero + nav", timerStartedAt: Date()),
                 TimeEntryInfo(id: 12, harvestProjectId: 1, taskId: 101, taskName: "Design review", hours: 0.75, date: today,
                               isRunning: false, notes: "Round two comps", timerStartedAt: nil),
+                // On a Monday, last week's: the drawer still says "Mon",
+                // which the stack's day strip below relies on.
                 TimeEntryInfo(id: 13, harvestProjectId: 1, taskId: 102, taskName: "Project management", hours: 2.5,
-                              date: monday == today ? today : monday, isRunning: false, notes: nil, timerStartedAt: nil),
+                              date: monday == today ? lastMonday : monday, isRunning: false, notes: nil, timerStartedAt: nil),
             ]
             let drawerProject = ProjectStatus(
                 id: "drawer", clientName: "GEICO [GCO]", projectName: "Development Extension", projectCode: "03",
@@ -220,12 +226,26 @@ final class ThemeSnapshotTests: XCTestCase {
                 id: "evt-stack", summary: "Design review — BOATUS",
                 start: Date().addingTimeInterval(-6 * 60), end: Date().addingTimeInterval(24 * 60)
             )
+            // The header's day strip tells the same story as the drawer
+            // below it, whatever day this runs: a Wednesday, with Monday's
+            // 2:30 inside Monday's total and today's total the drawer's
+            // 1:55. (The drawer only says "Mon" and "Today", so it agrees.)
+            // Its timer bar names the drawer's project, which holds the
+            // running entry.
+            let stackVM = Self.makeBannerViewModel(projectName: drawerProject.projectName)
+            let stackWeek = DateHelpers.weekDays(starting: DateHelpers.currentWeekBounds().start)
+            let stackHours: [Double] = [7.33, 6.83, 1.92, 0, 0, 0, 0]
+            let stackBooked: [Double] = [8, 8, 8, 7, 5, 0, 0]
+            stackVM._setStateForTesting(dailyHours: stackWeek.enumerated().map { i, day in
+                .init(id: day.str, dayLabel: DateHelpers.weekdayLabels[i], hours: stackHours[i],
+                      isToday: i == 2, isLocked: false, bookedHours: stackBooked[i])
+            })
             for (appearance, scheme, suffix) in appearances {
                 NSApp.appearance = NSAppearance(named: appearance)
                 let stack = VStack(spacing: 0) {
-                    MenuBarHeaderView(viewModel: bannerVM, onToggleNewTimerForm: {})
-                    MeetingPromptBarView(viewModel: bannerVM, event: stackEvent, onStartTimer: {})
-                    TimerBannerView(viewModel: bannerVM)
+                    MenuBarHeaderView(viewModel: stackVM, onToggleNewTimerForm: {})
+                    MeetingPromptBarView(viewModel: stackVM, event: stackEvent, onStartTimer: {})
+                    TimerBannerView(viewModel: stackVM)
                     ClientSectionHeader(client: "GEICO [GCO]")
                     ProjectRowView(
                         project: drawerProject, effectiveLoggedHours: drawerProject.loggedHours,
@@ -477,14 +497,14 @@ final class ThemeSnapshotTests: XCTestCase {
     }
 
     /// A view model with one timer running on today's entry.
-    static func makeBannerViewModel() -> TimeComparisonViewModel {
+    static func makeBannerViewModel(projectName: String = "BOATUS.com Website Redesign") -> TimeComparisonViewModel {
         let vm = TimeComparisonViewModel()
         let startedAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-70 * 60))
         let entry = HarvestTimeEntry(
             id: 1, hours: 1.17, spentDate: DateHelpers.dateFormatter.string(from: Date()), isRunning: true,
             updatedAt: startedAt, notes: "Homepage hero + nav", isLocked: nil, approvalStatus: nil,
             timerStartedAt: startedAt,
-            project: HarvestProjectRef(id: 1, name: "BOATUS.com Website Redesign", code: nil),
+            project: HarvestProjectRef(id: 1, name: projectName, code: nil),
             client: HarvestClientRef(id: 1, name: "GEICO [GCO]"),
             task: nil,
             taskAssignment: HarvestTaskAssignmentRef(id: 901, task: HarvestTaskRef(id: 100, name: "FED"))
