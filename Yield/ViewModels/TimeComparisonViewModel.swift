@@ -161,7 +161,9 @@ final class TimeComparisonViewModel {
             self.statusSnapshot = try? await self.statusService.fetch()
         }
     }
-    private(set) var elapsedOffset: Double = 0  // hours elapsed locally since last API refresh
+    /// Hours the running entry has gained on its clock since they were
+    /// last loaded. See `updateElapsedOffset(at:)`.
+    private(set) var elapsedOffset: Double = 0
     /// Currently-selected project list tab. Read by every view in the
     /// panel header; written only through `selectTab(_:)` to match the
     /// rest of this VM's "all mutation goes through a method" pattern.
@@ -379,6 +381,27 @@ final class TimeComparisonViewModel {
     private var hasSeenInitialTrackingState = false
     private var userTimerMutation: UserTimerMutation? = nil
     private static let userTimerMutationGrace: TimeInterval = 90
+
+    // MARK: - Stale refreshes
+    //
+    // A timer action flips the UI optimistically, then reconciles with
+    // its own refresh. A refresh that was already fetching when the
+    // action began read the server *before* the action, and applying it
+    // would put the old timer back on screen (and in the widgets) until
+    // the action's refresh lands — the "switches, then flips back" bug.
+    //
+    // So: every action bumps `timerActionEpoch` (in
+    // `markUserTimerMutation`), and a refresh whose fetch spanned a bump
+    // is dropped — the action's own refresh is right behind it. And
+    // while an action is between its first optimistic change and the
+    // end of its reconciling refresh (`timerActionsInFlight`), the 30s
+    // soft refresh and the menu-open refresh don't start at all, so none
+    // can read the server halfway through a stop-then-start.
+
+    /// Bumped whenever a user timer action begins.
+    private(set) var timerActionEpoch = 0
+    /// User timer actions currently running, reconciling refresh included.
+    private(set) var timerActionsInFlight = 0
     /// Count of changes detected as external. Test-visible: the
     /// notification itself is suppressed under XCTest.
     private(set) var externalTimerChangeCount = 0
@@ -397,6 +420,7 @@ final class TimeComparisonViewModel {
     /// `via` lists intermediate states a multi-step action may pass
     /// through on the server before it's done.
     private func markUserTimerMutation(expecting final: Int?, via intermediate: Set<Int?> = []) {
+        timerActionEpoch &+= 1
         userTimerMutation = UserTimerMutation(
             acceptable: intermediate.union([final]),
             final: final,
@@ -870,7 +894,7 @@ final class TimeComparisonViewModel {
     private(set) var weeklyHoursTarget: Double = 40
 
     /// Derived daily-hours target.
-    private var dailyHoursTarget: Double {
+    var dailyHoursTarget: Double {
         DateHelpers.dailyHours(fromWeekly: weeklyHoursTarget)
     }
 
@@ -1132,9 +1156,7 @@ final class TimeComparisonViewModel {
     /// negative one. Rounds to the minute first so a remainder of a few
     /// seconds either way reads "0:00 left" rather than "0:00 over".
     nonisolated static func formatLeft(_ remaining: Double) -> String {
-        let minutes = Int((remaining * 60).rounded())
-        let magnitude = (Double(abs(minutes)) / 60).formattedColon
-        return minutes < 0 ? "\(magnitude) over" : "\(magnitude) left"
+        remaining.formattedLeft
     }
 
     /// State for the ring, capsule and week-bars menu bar styles. The
@@ -1476,13 +1498,18 @@ final class TimeComparisonViewModel {
         assignedHarvestProjectIds = nil
     }
 
-    /// When `elapsedOffset` was last zeroed: the moment the running
-    /// entry's hours were last known to be current.
-    private var elapsedOffsetBase = Date()
+    /// The running entry's clock (see `RunningClock`) and the entry it
+    /// belongs to. The panel, the menu bar and the desktop widget all
+    /// count from it, so they turn over to the next minute together.
+    /// It moves only for a real change — an edit, a different entry —
+    /// never for Harvest's 0.01h rounding.
+    private(set) var runningClockStart: Date?
+    private var runningClockEntryId: Int?
 
     /// Called on every refresh while a timer runs, and when one starts.
-    /// The hours just loaded are current, so the local offset goes back
-    /// to zero — but a ticker already running is left running.
+    /// Takes a fresh reading of the running entry's clock and, if it
+    /// really moved, re-times the minute ticker to it. A ticker on an
+    /// unchanged clock is left alone.
     ///
     /// It used to be rescheduled here every time. Once refreshes came
     /// every 30 seconds, that put the 60-second tick 60 seconds away
@@ -1490,33 +1517,70 @@ final class TimeComparisonViewModel {
     /// runs on this tick, never ran: no idle alert since 1.7.2.
     @MainActor
     private func startElapsedTimer() {
-        elapsedOffset = 0
-        elapsedOffsetBase = Date()
-        guard elapsedTimer == nil else { return }
-        idleNotificationSent = false
-        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            Task { @MainActor in
-                // Don't advance the local tick while Harvest is confirmed
-                // unreachable — the server-side timer state is unknown and
-                // accumulating phantom hours would mislead the user. A
-                // Forecast-only failure is fine; Harvest data is still
-                // fresh.
-                if !self.isHarvestDown {
-                    // Whole minutes since the hours were last loaded,
-                    // not a minute per tick: the tick's phase no longer
-                    // lines up with the refreshes, and adding a minute
-                    // a few seconds after one would run the display
-                    // ahead of Harvest.
-                    let minutes = (Date().timeIntervalSince(self.elapsedOffsetBase) / 60).rounded(.down)
-                    self.elapsedOffset = max(0, minutes) / 60
-                    self.checkBookedHoursReached()
-                }
-                // Idle time is the Mac's, not Harvest's: check it even
-                // while Harvest can't be reached.
-                self.checkIdleTime()
-            }
+        guard let entry = trackingEntry else { return }
+        let now = Date()
+        let reading = RunningClock.start(hours: entry.hours, at: now)
+        var clockMoved = true
+        if let current = runningClockStart, runningClockEntryId == entry.id,
+           abs(current.timeIntervalSince(reading)) <= RunningClock.tolerance {
+            clockMoved = false
+        } else {
+            runningClockStart = reading
+            runningClockEntryId = entry.id
         }
+        updateElapsedOffset(at: now)
+
+        if elapsedTimer == nil {
+            idleNotificationSent = false
+        } else if !clockMoved {
+            return
+        }
+        scheduleMinuteTicker()
+    }
+
+    /// Ticks on the running clock's turnovers, so the figure changes
+    /// the moment its minute does — every 60 seconds from there.
+    @MainActor
+    private func scheduleMinuteTicker() {
+        elapsedTimer?.invalidate()
+        guard let start = runningClockStart else { return }
+        let ticker = Timer(
+            fire: RunningClock.nextTurnover(after: Date(), start: start),
+            interval: 60,
+            repeats: true
+        ) { [weak self] _ in
+            Task { @MainActor in self?.minuteTick() }
+        }
+        RunLoop.main.add(ticker, forMode: .common)
+        elapsedTimer = ticker
+    }
+
+    @MainActor
+    private func minuteTick() {
+        // Don't advance the local tick while Harvest is confirmed
+        // unreachable — the server-side timer state is unknown and
+        // accumulating phantom hours would mislead the user. A
+        // Forecast-only failure is fine; Harvest data is still fresh.
+        if !isHarvestDown {
+            updateElapsedOffset(at: Date())
+            checkBookedHoursReached()
+        }
+        // Idle time is the Mac's, not Harvest's: check it even while
+        // Harvest can't be reached.
+        checkIdleTime()
+    }
+
+    /// What the running clock has added to the entry's last-loaded
+    /// hours, so `entry.hours + elapsedOffset` is the clock's reading.
+    /// Can dip a few seconds below zero just after a refresh, when
+    /// Harvest's rounded hours run ahead of the clock.
+    @MainActor
+    private func updateElapsedOffset(at date: Date) {
+        guard let start = runningClockStart, let entry = trackingEntry else {
+            elapsedOffset = 0
+            return
+        }
+        elapsedOffset = RunningClock.hours(at: date, start: start) - entry.hours
     }
 
     /// Whether the minute ticker (and the idle check on it) is
@@ -1623,6 +1687,7 @@ final class TimeComparisonViewModel {
     /// resolve.
     @MainActor
     func idleContinueAndRemoveTime() async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let alert = idleAlertState,
               let (harvestService, _) = makeServices() else { return }
 
@@ -1658,6 +1723,7 @@ final class TimeComparisonViewModel {
     /// `idleContinueAndRemoveTime`.
     @MainActor
     func idleStopAndRemoveTime() async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let alert = idleAlertState,
               let (harvestService, _) = makeServices() else { return }
 
@@ -1888,6 +1954,7 @@ final class TimeComparisonViewModel {
         notes: String?,
         switchTimer: Bool
     ) async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let (harvestService, _) = makeServices() else { return }
 
         // Clamp against the live source total at commit time — the form
@@ -2359,6 +2426,7 @@ final class TimeComparisonViewModel {
     /// If that entry is the one already running, only the notes change.
     @MainActor
     func startOrJoinTimer(projectId: Int, taskId: Int, notes: String?) async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         let today = DateHelpers.dateFormatter.string(from: Date())
         let candidates = entries(projectId: projectId, taskId: taskId, on: today)
         guard let existing = candidates.first(where: { $0.isRunning })
@@ -2900,7 +2968,8 @@ final class TimeComparisonViewModel {
         elapsedTimer?.invalidate()
         elapsedTimer = nil
         elapsedOffset = 0
-        elapsedOffsetBase = Date()
+        runningClockStart = nil
+        runningClockEntryId = nil
     }
 
     /// Fetch all active projects assigned to the current user (used by NewTimerFormView)
@@ -2958,6 +3027,7 @@ final class TimeComparisonViewModel {
     /// Start a new timer for a specific project and task, stopping any running timer first
     @MainActor
     func startNewTimer(projectId: Int, taskId: Int, hours: Double? = nil, notes: String? = nil) async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let (harvestService, _) = makeServices() else { return }
         // Phase one: the previous timer stops. Re-marked below once
         // the created entry's id is known.
@@ -3033,6 +3103,7 @@ final class TimeComparisonViewModel {
     /// Delete a time entry
     @MainActor
     func deleteTimeEntry(entryId: Int) async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard !refuseIfLocked(entryId), let (harvestService, _) = makeServices() else { return }
 
         do {
@@ -3093,6 +3164,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     func pauseTimer() async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let project = trackingProject,
               let entry = trackingEntry,
               let (harvestService, _) = makeServices() else { return }
@@ -3133,6 +3205,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     func resumeTimer() async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let paused = pausedState, !refuseIfLocked(paused.entryId),
               let (harvestService, _) = makeServices() else { return }
 
@@ -3159,6 +3232,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     func stopBannerTimer() async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         if let entry = trackingEntry,
            let (harvestService, _) = makeServices() {
             // Suppress the external-change HUD — the refresh below
@@ -3178,6 +3252,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     func toggleEntryTimer(entryId: Int, isRunning: Bool) async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard !refuseIfLocked(entryId), let (harvestService, _) = makeServices() else { return }
         markUserTimerMutation(expecting: isRunning ? nil : entryId, via: isRunning ? [] : [nil])
         if !isRunning { pausedState = nil }
@@ -3225,6 +3300,9 @@ final class TimeComparisonViewModel {
     /// a soft refresh ran. Used by the menu-open observer.
     @MainActor
     func refreshIfStale(interval: TimeInterval = 5) async {
+        // A timer action's own refresh is coming; don't read the server
+        // halfway through it.
+        guard timerActionsInFlight == 0 else { return }
         let today = DateHelpers.dateFormatter.string(from: Date())
         let dayChangedSinceHardRefresh = currentRefreshDay != nil && currentRefreshDay != today
         if !dayChangedSinceHardRefresh,
@@ -3266,6 +3344,7 @@ final class TimeComparisonViewModel {
         errorMessage = nil
         serviceErrors = []
         statusSnapshot = nil
+        let epoch = timerActionEpoch
 
         guard let (harvestService, forecastService) = makeServices() else {
             errorMessage = "API credentials not configured."
@@ -3416,6 +3495,13 @@ final class TimeComparisonViewModel {
                 )
                 let hoursPerDay = Double(assignment.allocation ?? 0) / 3600.0
                 bookedByForecastProject[projectId, default: 0] += hoursPerDay * Double(weekdays)
+            }
+
+            // A timer action began while this was fetching: what came
+            // back predates it. Drop it; the action's own refresh follows.
+            guard epoch == timerActionEpoch else {
+                isLoading = false
+                return
             }
 
             // Cache everything needed for a future soft refresh. userId
@@ -3701,7 +3787,7 @@ final class TimeComparisonViewModel {
     /// Falls back to a hard refresh if cache is empty.
     @MainActor
     func softRefresh() async {
-        guard isConfigured else { return }
+        guard isConfigured, timerActionsInFlight == 0 else { return }
 
         // Respect backoff — if a recent attempt failed we skip until the
         // cool-off period has elapsed.
@@ -3733,6 +3819,7 @@ final class TimeComparisonViewModel {
         }
 
         guard let (harvestService, _) = makeServices() else { return }
+        let epoch = timerActionEpoch
 
         do {
             // Today's entries + any currently-running entry, in
@@ -3750,6 +3837,9 @@ final class TimeComparisonViewModel {
             async let runningEntries = harvestService.getRunningTimeEntries(userId: userId)
             let fetchedToday = try await todayEntries
             let fetchedRunning = (try? await runningEntries) ?? []
+            // Same rule as `refresh()`: a fetch a timer action overtook
+            // is out of date. Dropped without counting as a failure.
+            guard epoch == timerActionEpoch else { return }
 
             // Replace today's slice of the cached week with fresh
             // data, then layer in any running entries that aren't

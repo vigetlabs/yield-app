@@ -19,8 +19,16 @@ final class AppState {
     /// announces external timer changes consults this so it stays
     /// silent while the user is already looking at the panel.
     var isPanelOpen: Bool = false
+    @ObservationIgnored private var widgetPublisher: WidgetPublisher?
+
     func start() {
         viewModel.startAutoRefresh()
+        // Not under XCTest: the test host is unsigned, so it has no App
+        // Group entitlement, and macOS would ask whether it may reach
+        // another app's container.
+        if !RuntimeEnvironment.isRunningTests {
+            widgetPublisher = WidgetPublisher(viewModel: viewModel)
+        }
     }
 }
 
@@ -30,6 +38,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
         updaterDelegate: nil,
         userDriverDelegate: self
     )
+
+    /// `yield://` links, which the desktop widgets open. Arrives after
+    /// `applicationDidFinishLaunching` when the link launched the app.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme == WidgetLink.scheme {
+            switch url.host() {
+            case WidgetLink.newTimer.host():
+                guard AppState.shared.viewModel.isConfigured else { continue }
+                NewTimerWindow.shared.show(viewModel: AppState.shared.viewModel)
+            default:
+                continue
+            }
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Translocation check runs first — before any defaults
@@ -71,6 +93,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
             guard className.contains("MenuBarExtra") else { return }
             Task { @MainActor in
                 AppState.shared.isPanelOpen = true
+                // Learn where macOS put it, for the widgets' new-timer
+                // window to open in the same place.
+                MenuBarPanelPlacement.record(window)
                 // Clear any delivered timer-change notification — the
                 // panel about to open shows the same state, so leaving
                 // the announcement in Notification Center would be

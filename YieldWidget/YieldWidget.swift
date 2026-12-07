@@ -1,0 +1,99 @@
+import SwiftUI
+import WidgetKit
+
+@main
+struct YieldWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        TimerWidget()
+        WeekWidget()
+    }
+}
+
+struct TimerWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetSnapshotStore.timerKind, provider: SnapshotProvider()) { entry in
+            TimerWidgetView(snapshot: entry.snapshot, date: entry.date)
+                .widgetBackground(entry)
+        }
+        .configurationDisplayName("Timer")
+        .description("The running timer with pause and stop, or today's hours.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetSnapshotStore.weekKind, provider: SnapshotProvider()) { entry in
+            WeekWidgetEntryView(entry: entry)
+                .widgetBackground(entry)
+        }
+        .configurationDisplayName("This Week")
+        .description("Your timer and your projects, with the time left on each.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+private struct WeekWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: SnapshotEntry
+
+    var body: some View {
+        WeekWidgetView(snapshot: entry.snapshot, date: entry.date,
+                       size: family == .systemLarge ? .large : .medium)
+    }
+}
+
+private extension View {
+    func widgetBackground(_ entry: SnapshotEntry) -> some View {
+        containerBackground(for: .widget) {
+            WidgetBackdrop(snapshot: entry.snapshot, date: entry.date)
+        }
+    }
+}
+
+struct SnapshotEntry: TimelineEntry {
+    let date: Date
+    /// `nil`: not signed in, or Yield hasn't loaded yet.
+    let snapshot: WidgetSnapshot?
+}
+
+struct SnapshotProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: .now, snapshot: Self.apply(.placeholder))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+        let snapshot = Self.apply(WidgetSnapshotStore.load())
+        // The widget gallery shows sample data rather than an empty state.
+        completion(SnapshotEntry(date: .now, snapshot: snapshot ?? (context.isPreview ? Self.apply(.placeholder) : nil)))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+        let snapshot = Self.apply(WidgetSnapshotStore.load())
+        let now = Date()
+        guard let timer = snapshot?.timer else {
+            // Nothing changes on its own; the app reloads us when it does.
+            completion(Timeline(entries: [SnapshotEntry(date: now, snapshot: snapshot)], policy: .never))
+            return
+        }
+        // A timer runs: an entry at each turnover of its minute for the
+        // next hour — the moments the panel's figure changes too.
+        // Precomputed entries cost nothing against the reload budget.
+        var entries = [SnapshotEntry(date: now, snapshot: snapshot)]
+        var next = now
+        for _ in 0..<60 {
+            next = RunningClock.nextTurnover(after: next, start: timer.countingFrom)
+            entries.append(SnapshotEntry(date: next, snapshot: snapshot))
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+
+    /// Draw in the theme the app is using. The tokens read
+    /// `ThemeStore`, which in this process is the extension's own.
+    private static func apply(_ snapshot: WidgetSnapshot?) -> WidgetSnapshot? {
+        if let snapshot, let theme = YieldTheme(rawValue: snapshot.theme) {
+            ThemeStore.shared.select(theme)
+        }
+        return snapshot
+    }
+}

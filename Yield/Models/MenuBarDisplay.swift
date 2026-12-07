@@ -80,16 +80,17 @@ struct MenuBarGraphicState: Equatable {
 
     /// Share of the booking at which a running timer turns from
     /// on-pace to nearly-out.
-    static let nearLimitThreshold = 0.85
+    static let nearLimitThreshold = BudgetTone.nearLimitThreshold
 
-    /// Classify a running timer's project. "Over" matches the classic
-    /// gauge's rule (strictly more logged than booked) so the two
-    /// styles never disagree about the same project.
+    /// Classify a running timer's project, by the rule the desktop
+    /// widgets use too (`BudgetTone`).
     static func tone(logged: Double, booked: Double) -> Tone {
-        guard booked > 0 else { return .neutral }
-        if logged > booked { return .over }
-        if logged / booked >= nearLimitThreshold { return .nearLimit }
-        return .onPace
+        switch BudgetTone(logged: logged, booked: booked) {
+        case .neutral:   return .neutral
+        case .onPace:    return .onPace
+        case .nearLimit: return .nearLimit
+        case .over:      return .over
+        }
     }
 
     /// Snap a fraction to a grid fine enough to be invisible at menu

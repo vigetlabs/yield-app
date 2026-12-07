@@ -50,6 +50,19 @@ Yield/
 - **Status thresholds**: ±10% of booked hours (min 0.5h) determines on-track/under/over
 - **Credentials**: stored in UserDefaults (`harvestToken`, `harvestAccountId`, `forecastAccountId`); single Harvest PAT is shared with Forecast API
 
+## Desktop Widgets
+
+`YieldWidget/` is a WidgetKit extension (Timer: small; This Week: medium, large), embedded in the app. It is sandboxed and never calls Harvest or reads the Keychain:
+
+- The app writes a `WidgetSnapshot` to the App Group container (`7G49Y875S8.com.yield`) whenever the widgets would look different (`Yield/Services/WidgetPublisher.swift`); the widgets only read it.
+- Widget buttons write a `WidgetCommand` to the same container and post a Darwin notification; the app runs it through the panel's own view-model actions.
+- The widgets' New Timer button opens `yield://new-timer` (`WidgetLink`); the app shows the new-timer form in `NewTimerWindow`, its own panel under the menu bar icon, because a MenuBarExtra can't be opened from code on macOS 27.
+- Widgets show timing only (the timer, today's entries, the week) — nothing that depends on a connected calendar.
+- `Shared/` is compiled into both targets: the snapshot, commands, the widget views (so `WidgetRenderTests` can render them), time formatting, and `RunningClock`.
+- `RunningClock` is the one rule for when a running timer's minute turns over. The panel rows, the banner, the menu bar and the widgets all count from the view model's `runningClockStart`, so they always show the same minute. Don't give any of them its own clock.
+
+To try a widget build: `scripts/run-widget-dev.sh`. Every build registers another Yield.app with LaunchServices, and with several registered the widget service picks one it can't launch and the widget drops out of the gallery; the script builds, unregisters every other copy (the installed one too, or the widget buttons resolve to it and fail), restarts the widget and app-action services and opens the build. `open /Applications/Yield.app` puts the installed copy back.
+
 ## Release Process
 
 The build/sign/notarize half of a release is a single script — don't hand-run its steps:

@@ -69,6 +69,10 @@ enum DefaultsKey {
     /// so the first refresh after relaunch doesn't pay for a second
     /// lookup. See TimeComparisonViewModel.
     static let forecastTimeOffProjectId = "forecastTimeOffProjectId"
+    /// Where macOS opened the menu bar panel relative to the menu bar
+    /// icon (JSON), so the new-timer window can open in the same spot.
+    /// See `MenuBarPanelPlacement`.
+    static let menuBarPanelPlacement = "menuBarPanelPlacement"
 
     // MARK: - OAuth tokens (current sign-in path)
     enum OAuth {

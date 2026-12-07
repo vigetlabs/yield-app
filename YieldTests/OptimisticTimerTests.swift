@@ -134,7 +134,40 @@ final class OptimisticTimerTests: XCTestCase {
         XCTAssertTrue(vm._elapsedTimerForTesting === ticker)
         XCTAssertTrue(ticker.isValid)
         XCTAssertEqual(ticker.fireDate, firesAt)
-        XCTAssertEqual(vm.elapsedOffset, 0)
+        XCTAssertEqual(vm.elapsedOffset, 0, accuracy: 1.0 / 3600)
+    }
+
+    /// The panel, menu bar and widget all count from the running clock,
+    /// so it must not follow Harvest's 0.01h rounding around — and the
+    /// ticker fires when the clock's minute turns over, not 60 seconds
+    /// after whenever it happened to be scheduled.
+    func test_runningClock_ignoresRoundingAndTicksOnItsTurnover() throws {
+        let vm = makeVM()
+        vm._setStateForTesting(projectStatuses: [
+            project(id: "p1", isTracking: false, entries: [entry(id: 1, isRunning: false)]),
+        ])
+        vm.optimisticallyStartEntry(1)
+        let clock = try XCTUnwrap(vm.runningClockStart)
+        XCTAssertEqual(Date().timeIntervalSince(clock), 3600, accuracy: 1)
+
+        let ticker = try XCTUnwrap(vm._elapsedTimerForTesting)
+        XCTAssertEqual(
+            ticker.fireDate.timeIntervalSince(clock).truncatingRemainder(dividingBy: 60), 30,
+            accuracy: 0.001, "ticks on the half minute of the clock"
+        )
+
+        // A refresh reporting a hundredth of an hour more: the same clock.
+        let nudged = TimeEntryInfo(
+            id: 1, harvestProjectId: 500, taskId: 100, taskName: "Task", hours: 1.01,
+            date: "2026-05-06", isRunning: true, notes: nil, timerStartedAt: nil
+        )
+        vm._setStateForTesting(projectStatuses: [project(id: "p1", isTracking: true, entries: [nudged])])
+        vm.optimisticallyStartEntry(1)
+        XCTAssertEqual(vm.runningClockStart, clock)
+        XCTAssertTrue(vm._elapsedTimerForTesting === ticker)
+
+        vm.optimisticallyStopEntry(1)
+        XCTAssertNil(vm.runningClockStart)
     }
 
     func test_start_stopsAnyOtherRunningEntryOnSameProject() {

@@ -208,9 +208,7 @@ struct TimerBannerView: View {
 
     @ViewBuilder
     private var timerContent: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { timeline in
-            let totalSeconds = computeTotalSeconds(at: timeline.date)
-
+        Group {
             if hasTimer {
                 heroContent(totalSeconds: totalSeconds)
             } else {
@@ -557,20 +555,16 @@ struct TimerBannerView: View {
         }
     }
 
-    private func computeTotalSeconds(at now: Date) -> Int {
-        // Round (rather than truncate) the seconds conversion so binary
-        // floating-point error doesn't cost us a minute at boundaries
-        // — `3.525 * 3600` evaluates to 12689.999…, and `Int(...)`
-        // would chop it to 12689 = 3:31:29 while the drawer's formatHM
-        // (which works in `hours * 60`) sees 3:32. With `.rounded()`
-        // the two display paths agree.
-        let baseSeconds = Int((baseHours * 3600).rounded())
-        if isActive, let lastUpdated = viewModel.lastUpdated, lastUpdated <= now {
-            // Clamp elapsed to 1 min — soft refresh polls every 60s, so local
-            // ticking only has to bridge that window.
-            let elapsed = min(Int(now.timeIntervalSince(lastUpdated)), 60)
-            return max(0, baseSeconds + elapsed)
-        }
-        return max(0, baseSeconds)
+    /// The figure, from the view model's running clock — the same one
+    /// the rows, the menu bar and the desktop widget read — so they all
+    /// turn over together. `elapsedOffset` is observed: it ticks on the
+    /// clock's minute. A paused timer shows its frozen hours.
+    ///
+    /// Rounded (rather than truncated) so binary floating-point error
+    /// doesn't cost a minute at boundaries: `3.525 * 3600` evaluates to
+    /// 12689.999…, which `Int(...)` would chop to 3:31:29.
+    private var totalSeconds: Int {
+        let hours = baseHours + (isActive && viewModel.trackingEntry != nil ? viewModel.elapsedOffset : 0)
+        return max(0, Int((hours * 3600).rounded()))
     }
 }

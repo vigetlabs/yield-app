@@ -15,6 +15,10 @@ options:
 settings:
   base:
     DEAD_CODE_STRIPPING: YES
+    # Project level so the app and the widget extension share them: an
+    # extension's version must match its app's. release.sh bumps these.
+    MARKETING_VERSION: "1.9.0"
+    CURRENT_PROJECT_VERSION: "73"
 
 packages:
   Sparkle:
@@ -27,12 +31,15 @@ targets:
     platform: macOS
     sources:
       - Yield
+      - Shared
     resources:
       - path: Yield/Fonts
         buildPhase: resources
     dependencies:
       - package: Sparkle
         product: Sparkle
+      # Embedded in Contents/PlugIns.
+      - target: YieldWidget
     info:
       path: Yield/Info.plist
       properties:
@@ -41,6 +48,11 @@ targets:
         LSUIElement: true
         CFBundleDisplayName: "Yield"
         CFBundleName: Yield
+        # yield:// — what the desktop widgets' New Timer button opens
+        # (WidgetLink in Shared/WidgetCommand.swift).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.yield
+            CFBundleURLSchemes: [yield]
         # Default notification presentation: temporary banners, not
         # persistent alerts. Without this declared, macOS picked
         # "Alerts" for the agent app on at least one system — every
@@ -68,13 +80,52 @@ targets:
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         PRODUCT_NAME: "Yield"
-        MARKETING_VERSION: "1.9.0"
-        CURRENT_PROJECT_VERSION: "73"
         ENABLE_HARDENED_RUNTIME: true
         CODE_SIGN_IDENTITY: "Developer ID Application: Jeremy Fields (7G49Y875S8)"
         DEVELOPMENT_TEAM: 7G49Y875S8
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_ENTITLEMENTS: Yield/Yield.entitlements
+
+  # Desktop widgets. Sandboxed, as WidgetKit requires: they read the
+  # snapshot the app writes to the shared App Group, and their buttons
+  # leave commands there for the app to carry out.
+  YieldWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - YieldWidget
+      - Shared
+      # The app's theme, so the widgets draw in Editorial or System.
+      - Yield/Theme/DesignTokens.swift
+      - Yield/Theme/YieldTheme.swift
+      - Yield/Services/DefaultsKey.swift
+      # The theme's fonts, registered by ATSApplicationFontsPath below.
+      - path: Yield/Fonts
+        buildPhase: resources
+    info:
+      path: YieldWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Yield
+        ATSApplicationFontsPath: "."
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: YieldWidget/YieldWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - 7G49Y875S8.com.yield
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yield.widget
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        ENABLE_HARDENED_RUNTIME: true
+        CODE_SIGN_IDENTITY: "Developer ID Application: Jeremy Fields (7G49Y875S8)"
+        DEVELOPMENT_TEAM: 7G49Y875S8
+        CODE_SIGN_STYLE: Manual
 
   YieldTests:
     type: bundle.unit-test
