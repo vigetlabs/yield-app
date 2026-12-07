@@ -315,9 +315,9 @@
   <main>
     <section class="hero">
       <div class="wrap hero-inner">
-        <a class="announce" data-reveal href="https://github.com/vigetlabs/yield-app/releases/tag/v1.9.0">
-          <span class="tag">New in 1.9</span>
-          Both looks, every feature
+        <a class="announce" data-reveal href="https://github.com/vigetlabs/yield-app/releases/tag/v1.10.0">
+          <span class="tag">New in 1.10</span>
+          Desktop widgets for your timer and your week
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </a>
         <h1 data-reveal style="--d: 80ms">Know what's left<br><span>before you ask.</span></h1>
@@ -358,7 +358,7 @@
               <p class="small">Click it and the whole week drops down.</p>
             </div>
             <div class="panel">
-              <img src="images/stack.png" width="1080" height="1097" alt="The Yield panel: the week's days, a meeting prompt with Start Timer, a running timer at 1:10, and a project's tasks with 13:35 left of 18 hours">
+              <img src="images/stack.png" width="1080" height="1097" alt="The Yield panel: the week's days, each with its booked hours behind the bar, a meeting prompt with Start Timer, a running timer at 1:10, and a project's tasks with 13:35 left of 18 hours">
             </div>
           </div>
         </div>
@@ -420,7 +420,11 @@
           </button>
           <button class="tab" role="tab" id="tab-projects" aria-controls="panel-projects" aria-selected="false" tabindex="-1">
             <span class="tab-title"><span class="tab-num">04</span>Every project, on track</span>
-            <span class="tab-body">Booked against logged for each project, grouped by client, with what's left this week and a day-by-day breakdown.</span>
+            <span class="tab-body">Booked against logged for each project, grouped by client, with what's left this week. Up top, each day's bar shows what Forecast booked behind what you've logged.</span>
+          </button>
+          <button class="tab" role="tab" id="tab-widgets" aria-controls="panel-widgets" aria-selected="false" tabindex="-1">
+            <span class="tab-title"><span class="tab-num">05</span>On your desktop, too</span>
+            <span class="tab-body">Widgets for the running timer, today and the week, with pause, resume and stop right on your desktop or in Notification Center.</span>
           </button>
         </div>
         <div class="stage" data-reveal style="--d: 200ms">
@@ -435,6 +439,9 @@
           </div>
           <div role="tabpanel" id="panel-projects" aria-labelledby="tab-projects" hidden>
             <img src="images/grouped.png" width="1080" height="778" alt="Projects grouped by client, each with hours logged against booked and the time left or over">
+          </div>
+          <div role="tabpanel" id="panel-widgets" aria-labelledby="tab-widgets" hidden>
+            <img src="images/widgets.png" width="1632" height="892" alt="Yield's desktop widgets in three sizes: a running timer with the week as stacked bars, a paused timer with today's hours, today against the week, and a project over its booking">
           </div>
         </div>
       </div>
@@ -529,17 +536,17 @@
         <a href="https://github.com/vigetlabs/yield-app/releases">All releases →</a>
       </div>
       <div class="log">
-        <a data-reveal style="--d: 0ms" href="https://github.com/vigetlabs/yield-app/releases/tag/v1.9.0">
+        <a data-reveal style="--d: 0ms" href="https://github.com/vigetlabs/yield-app/releases/tag/v1.10.0">
+          <span class="log-version">1.10.0</span>
+          <span class="log-text"><span class="log-title">Desktop widgets</span><span class="log-sub">Timer and This Week widgets with pause, resume and stop, and each day's Forecast bookings behind its bar in the header.</span></span>
+        </a>
+        <a data-reveal style="--d: 90ms" href="https://github.com/vigetlabs/yield-app/releases/tag/v1.9.0">
           <span class="log-version">1.9.0</span>
           <span class="log-text"><span class="log-title">Editorial catches up with System</span><span class="log-sub">Projects grouped by client, the week at a glance, a timer bar that stays put, the weekly chart, and one way to write time.</span></span>
         </a>
-        <a data-reveal style="--d: 90ms" href="https://github.com/vigetlabs/yield-app/releases/tag/v1.8.2">
+        <a data-reveal style="--d: 180ms" href="https://github.com/vigetlabs/yield-app/releases/tag/v1.8.2">
           <span class="log-version">1.8.2</span>
           <span class="log-text"><span class="log-title">Locks follow the days you submitted</span><span class="log-sub">Submit part of a week in Harvest and only those days lock. Submitted time is read-only.</span></span>
-        </a>
-        <a data-reveal style="--d: 180ms" href="https://github.com/vigetlabs/yield-app/releases/tag/v1.8.1">
-          <span class="log-version">1.8.1</span>
-          <span class="log-text"><span class="log-title">New chart colours, no red</span><span class="log-sub">Biggest project first, a clearer legend, and back-to-back meetings that hand over.</span></span>
         </a>
       </div>
     </section>
