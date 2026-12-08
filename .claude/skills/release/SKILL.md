@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Cut a new release of the Yield macOS app. Use this skill whenever the user wants to release, ship, publish, or cut a new version of Yield. Handles the full pipeline: version bump, build, sign, notarize, appcast, GitHub release, and Slack notification."
+description: "Cut a new release of the Yield macOS app. Use this skill whenever the user wants to release, ship, publish, or cut a new version of Yield. Handles the full pipeline: version bump, build, sign, notarize, appcast, GitHub release, Slack notification, and the useyield.app website."
 ---
 
 # Release Yield
@@ -17,7 +17,7 @@ The mechanical, failure-prone half of the pipeline lives in **`scripts/release.s
 
 > preflight → test (unsigned) → version bump + commit → archive → export → re-sign Sparkle → zip → notarize → staple → re-zip → verify (Gatekeeper) → Sparkle-sign
 
-It halts on the first failure, so there's no such thing as a half-applied release. Your job is the **judgment half**: release notes, the appcast entry, and the GitHub release.
+It halts on the first failure, so there's no such thing as a half-applied release. Your job is the **judgment half**: release notes, the appcast entry, the GitHub release, and the website.
 
 Do **not** hand-run the archive/notarize/staple/sign steps. They're in the script. Run the script.
 
@@ -105,12 +105,42 @@ Format the GitHub notes with markdown headers and bullets. Keep them attribution
 
 The `.github/workflows/slack-release-notify.yml` workflow posts to #yield-app automatically when the release is created. No manual Slack step.
 
-### 5. Report
+### 5. Update the website
 
-Give the user the release URL. Notarization and Gatekeeper acceptance were already gated by the script — if you got past step 1, the build is good.
+A release isn't done until useyield.app says so. The site lives on the **`site` branch** of this repo (`index.html`, `sitemap.xml`, `images/`, `privacy/`, `terms/`), served by GitHub Pages: pushing the branch deploys it. Follow the pattern of the earlier `Update the site for X.Y.Z` commits (`git log origin/site --oneline`).
+
+Work in a worktree so main stays untouched:
+
+```bash
+git fetch origin site
+git worktree add ../yield-site site
+```
+
+In `../yield-site/index.html`:
+
+- **Hero announcement** — `New in X.Y` with a one-line headline, linking to `https://github.com/vigetlabs/yield-app/releases/tag/vX.Y.Z`.
+- **Changelog** — the new release on top with a short title and the user-facing bullets; keep only the **three newest** releases, and restagger their `--d` animation delays (0 / 90 / 180).
+- **Features and FAQ** — only when the release adds or changes something a visitor would care about. Prefer editing an existing card to adding one, so the grids stay even. A new FAQ goes in **both** the HTML and the JSON-LD `FAQPage` block.
+- **Screenshots** — only if the default look changed.
+
+Then set `<lastmod>` in `sitemap.xml` to today.
+
+Check it in the browser at desktop width before pushing: serve the folder (`python3 -m http.server` from `../yield-site`, since `file://` pages can't be inspected) and look at the announcement, changelog, and any grid you touched. Then commit, push, and clean up:
+
+```bash
+git -C ../yield-site commit -am "Update the site for X.Y.Z"
+git -C ../yield-site push origin site
+git worktree remove ../yield-site
+```
+
+Confirm the Pages build finished (`gh api repos/vigetlabs/yield-app/pages/builds/latest --jq .status` → `built`) and the live page shows the new version.
+
+### 6. Report
+
+Give the user the release URL and confirm the site is live. Notarization and Gatekeeper acceptance were already gated by the script — if you got past step 1, the build is good.
 
 ## Reminders
 
-- Commit messages end with `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`; use HEREDOC syntax to preserve formatting.
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; use HEREDOC syntax to preserve formatting.
 - `scripts/release.sh --dry-run` exercises the whole build/sign/zip path with no git writes, no notarization, and no publish. Use it to validate changes to the script itself.
 - The script owns every signing/zip invariant (the `COPYFILE_DISABLE=1 ditto --norsrc` AppleDouble strip that Gatekeeper requires, the Sparkle re-sign, the pinned `derivedDataPath`). If you're about to type `codesign`, `ditto`, `notarytool`, or `xcodebuild` during a release — stop. That's the script's job.
