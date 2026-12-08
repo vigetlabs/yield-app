@@ -180,9 +180,9 @@ private struct ChartExportButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "square.and.arrow.down")
-                .font(.system(size: 14, weight: .medium))
+                .font(YieldFonts.system(size: 14, weight: .medium))
                 .foregroundStyle(isHovered ? YieldColors.textPrimary : YieldColors.textSecondary)
-                .frame(width: 28, height: 28)
+                .frame(width: YieldDimensions.sized(28), height: YieldDimensions.sized(28))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

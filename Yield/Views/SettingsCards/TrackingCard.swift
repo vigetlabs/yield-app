@@ -67,7 +67,7 @@ struct TrackingCard: View {
 
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 10))
+                        .font(YieldFonts.system(size: 10))
                         .foregroundStyle(YieldColors.yellowAccent)
                     Text("Notifications are off — over-budget alerts won't fire.")
                         .font(YieldFonts.settingsCaption)

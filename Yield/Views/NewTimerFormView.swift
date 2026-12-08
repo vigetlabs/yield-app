@@ -176,12 +176,12 @@ struct NewTimerFormView: View {
                         .foregroundStyle(YieldColors.textPrimary)
                     if isSpentDateLocked {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 9))
+                            .font(YieldFonts.system(size: 9))
                             .foregroundStyle(YieldColors.textSecondary)
                             .help("Submitted in Harvest — pick another day")
                     }
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(YieldFonts.system(size: 9, weight: .semibold))
                         .foregroundStyle(YieldColors.textSecondary)
                 }
             }
@@ -381,7 +381,7 @@ struct NewTimerFormView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "minus")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(YieldFonts.system(size: 9, weight: .semibold))
                         Text("Timer")
                             .font(YieldFonts.labelButton)
                     }
@@ -605,9 +605,9 @@ struct NewTimerFormView: View {
             FavoritesStore.shared.toggle(projectId: projectId, taskId: taskId)
         } label: {
             Image(systemName: filled ? "star.fill" : "star")
-                .font(.system(size: 14, weight: .medium))
+                .font(YieldFonts.system(size: 14, weight: .medium))
                 .foregroundStyle(filled ? YieldColors.yellowAccent : YieldColors.textSecondary)
-                .frame(width: 32, height: 32)
+                .frame(width: YieldDimensions.sized(32), height: YieldDimensions.sized(32))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -643,9 +643,9 @@ struct NewTimerFormView: View {
                 }
             } label: {
                 Image(systemName: "calendar")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(YieldFonts.system(size: 14, weight: .medium))
                     .foregroundStyle(YieldColors.textPrimary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: YieldDimensions.sized(32), height: YieldDimensions.sized(32))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1224,7 +1224,7 @@ struct NewTimerFormView: View {
     private func unassignedBanner(projectName: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "person.crop.circle.badge.exclamationmark")
-                .font(.system(size: 11))
+                .font(YieldFonts.system(size: 11))
                 .foregroundStyle(YieldStatusColors.warning)
             Text("You're booked on \(projectName) in Forecast but aren't a member of it in Harvest, so it can't be selected here. Ask a project admin to add you in Harvest, then try again.")
                 .font(YieldFonts.label(11))
@@ -1246,7 +1246,7 @@ struct NewTimerFormView: View {
         let (h, m) = available.roundedHM
         return HStack(spacing: 6) {
             Image(systemName: "arrow.turn.up.right")
-                .font(.system(size: 11))
+                .font(YieldFonts.system(size: 11))
                 .foregroundStyle(YieldColors.textSecondary)
             Text("From \(move.sourceProjectName) / \(move.sourceTaskName) — \(h):\(String(format: "%02d", m)) \(move.sourceWasRunning ? "on the timer" : "logged")")
                 .font(YieldFonts.label(11))
@@ -1274,7 +1274,7 @@ struct NewTimerFormView: View {
 
         return HStack(alignment: .top, spacing: 6) {
             Image(systemName: blocked ? "exclamationmark.triangle.fill" : "info.circle")
-                .font(.system(size: 10))
+                .font(YieldFonts.system(size: 10))
                 .foregroundStyle(blocked ? YieldColors.yellowAccent : YieldColors.textSecondary)
                 .padding(.top, 1)
             Text(message)
@@ -1309,7 +1309,7 @@ struct NewTimerFormView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 10))
+                    .font(YieldFonts.system(size: 10))
                     .foregroundStyle(YieldColors.yellowAccent)
                 Text(message)
                     .font(YieldFonts.label(11))

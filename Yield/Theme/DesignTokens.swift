@@ -356,6 +356,13 @@ enum YieldFonts {
         theme.mono(size, weight: weight)
     }
 
+    /// SF Symbols and the odd system-font glyph. At the text size
+    /// setting, and a weight heavier under high contrast, like the
+    /// text beside them.
+    static func system(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: YieldTheme.sized(size), weight: ContrastStore.shared.weight(weight))
+    }
+
     /// AppKit equivalents for the NSPopUpButton / NSAttributedString
     /// sites that can't take a SwiftUI `Font`.
     static func nsTitle(_ size: CGFloat) -> NSFont { theme.nsTitle(size) }
@@ -514,12 +521,17 @@ enum YieldRadius {
 enum YieldDimensions {
     private static var theme: YieldTheme { ThemeStore.shared.theme }
 
-    static let panelWidth: CGFloat = 540
+    /// `size` at the text size setting: for a fixed box that holds a
+    /// glyph or a line of text (an icon button, a badge).
+    static func sized(_ size: CGFloat) -> CGFloat { YieldTheme.sized(size) }
+
+    /// Wider at the larger text sizes; see `TextSize.panelWidth`.
+    static var panelWidth: CGFloat { TextSizeStore.shared.size.panelWidth }
     /// Themed: the grouped layout carries the figure above the bar, so
     /// the bar is wider there.
     static var progressBarWidth: CGFloat { theme.progressBarWidth }
     static let progressBarHeight: CGFloat = 4
-    static let timerButtonSize: CGFloat = 24
+    static var timerButtonSize: CGFloat { YieldTheme.sized(24) }
     /// Text-button metrics — themed; see `YieldTheme`.
     static var buttonHeight: CGFloat { theme.buttonHeight }
     static var buttonHorizontalPadding: CGFloat { theme.buttonHorizontalPadding }
@@ -538,7 +550,7 @@ enum YieldDimensions {
     static var inputFieldHeight: CGFloat { theme.inputFieldHeight }
     /// Settings row dropdown width — same value used for every
     /// `enumPickerRow` so all rows align.
-    static let settingsRowControlWidth: CGFloat = 160
+    static var settingsRowControlWidth: CGFloat { YieldTheme.sized(160) }
     /// Project row heights — taller when the row carries a progress
     /// bar (forecasted), shorter when it doesn't.
     static var projectRowHeight: CGFloat { theme.projectRowHeight }

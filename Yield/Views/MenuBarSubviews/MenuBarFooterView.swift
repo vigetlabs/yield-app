@@ -18,7 +18,7 @@ struct MenuBarFooterView: View {
                     openBugReport()
                 } label: {
                     Image(systemName: "ladybug.fill")
-                        .font(.system(size: 11))
+                        .font(YieldFonts.system(size: 11))
                         .foregroundStyle(YieldColors.textSecondary)
                 }
                 .buttonStyle(.plain)
@@ -34,7 +34,7 @@ struct MenuBarFooterView: View {
                     menuItems
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(YieldFonts.system(size: 12, weight: .semibold))
                         .foregroundStyle(YieldColors.controlAccent)
                         .frame(width: YieldDimensions.headerIconWidth, height: YieldDimensions.buttonHeight)
                         .background(YieldColors.surfaceDefault)
@@ -51,7 +51,7 @@ struct MenuBarFooterView: View {
                     menuItems
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 12))
+                        .font(YieldFonts.system(size: 12))
                         .foregroundStyle(YieldColors.textSecondary)
                 }
                 .menuStyle(.borderlessButton)

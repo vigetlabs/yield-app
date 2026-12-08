@@ -35,10 +35,10 @@ struct GoogleCalendarCard: View {
                         Circle()
                             .fill(YieldColors.greenAccent.opacity(0.15))
                         Image(systemName: "calendar")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(YieldFonts.system(size: 13, weight: .medium))
                             .foregroundStyle(YieldColors.greenAccent)
                     }
-                    .frame(width: 32, height: 32)
+                    .frame(width: YieldDimensions.sized(32), height: YieldDimensions.sized(32))
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Google Calendar")
@@ -139,7 +139,7 @@ struct GoogleCalendarCard: View {
                                     .controlSize(.small)
                             } else {
                                 Image(systemName: "calendar.badge.plus")
-                                    .font(.system(size: 11))
+                                    .font(YieldFonts.system(size: 11))
                             }
                             Text("Connect Google Calendar")
                                 .font(YieldFonts.settingsButton(11))
@@ -213,9 +213,9 @@ struct GoogleCalendarCard: View {
             meetingTitleLength = target
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 9, weight: .semibold))
+                .font(YieldFonts.system(size: 9, weight: .semibold))
                 .foregroundStyle(YieldColors.textSecondary)
-                .frame(width: 22, height: 22)
+                .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                 .background(YieldColors.background)
                 .yieldBorder(radius: YieldRadius.button)
                 .contentShape(Rectangle())

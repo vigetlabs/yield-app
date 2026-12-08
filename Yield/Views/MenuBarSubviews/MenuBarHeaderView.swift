@@ -18,7 +18,7 @@ struct MenuBarHeaderView: View {
                 Text(viewModel.displayedWeekLabel)
                     .font(YieldFonts.titleMedium)
                     .foregroundStyle(YieldColors.textPrimary)
-                    .frame(height: 22)
+                    .frame(height: YieldDimensions.sized(22))
                     // Newsreader's optical center sits a hair above the
                     // frame's geometric center. Nudge down so the text reads
                     // as aligned with the surrounding 22pt-tall buttons.
@@ -35,7 +35,7 @@ struct MenuBarHeaderView: View {
                     ProgressView()
                         .controlSize(.small)
                         .scaleEffect(0.85)
-                        .frame(width: 18, height: 18)
+                        .frame(width: YieldDimensions.sized(18), height: YieldDimensions.sized(18))
                         .tint(YieldColors.textSecondary)
                         .offset(y: -2)
                         .transition(.opacity)
@@ -315,7 +315,7 @@ struct MenuBarHeaderView: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "plus")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(YieldFonts.system(size: 9, weight: .semibold))
                 Text("Timer")
                     .font(YieldFonts.labelButton)
             }
@@ -356,7 +356,7 @@ struct HeaderIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: kit ? 12 : 10, weight: .semibold))
+                .font(YieldFonts.system(size: kit ? 12 : 10, weight: .semibold))
                 .foregroundStyle(foreground)
                 .frame(width: YieldDimensions.headerIconWidth, height: YieldDimensions.buttonHeight)
                 .background(fill)

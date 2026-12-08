@@ -29,7 +29,7 @@ struct SettingsCardSectionHeader: View {
                 .tracking(0.5)
             if let info {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 10))
+                    .font(YieldFonts.system(size: 10))
                     .foregroundStyle(YieldColors.textSecondary)
                     .help(info)
             }
@@ -51,7 +51,7 @@ struct SettingsCardSectionHeader: View {
                 .foregroundStyle(YieldColors.textSecondary)
             if let info {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 11))
+                    .font(YieldFonts.system(size: 11))
                     .foregroundStyle(YieldColors.textSecondary)
                     .help(info)
             }

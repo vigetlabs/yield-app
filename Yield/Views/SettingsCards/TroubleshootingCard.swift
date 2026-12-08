@@ -42,6 +42,7 @@ struct TroubleshootingCard: View {
                         // as in defaults.
                         ThemeStore.shared.select(.default)
                         ContrastStore.shared.select(.default)
+                        TextSizeStore.shared.select(.default)
                     }
                 )
                 .settingsBlockPadding()

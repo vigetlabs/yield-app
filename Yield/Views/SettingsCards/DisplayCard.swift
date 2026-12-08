@@ -27,6 +27,11 @@ struct DisplayCard: View {
 
             SettingsRowDivider()
 
+            // Text size (Default / Large / Larger)
+            textSizeRow
+
+            SettingsRowDivider()
+
             // Menu bar graphic (Classic / ring / capsule / week bars)
             menuBarStyleRow
 
@@ -73,6 +78,18 @@ struct DisplayCard: View {
             selectedRawValue: ContrastStore.shared.mode.rawValue,
             title: { $0.label }
         ) { ContrastStore.shared.select(ContrastMode(rawValue: $0) ?? .default) }
+    }
+
+    /// The panel's text, and the rows and controls that hold it. Not
+    /// the menu bar item, whose height macOS fixes, nor the widgets.
+    private var textSizeRow: some View {
+        SettingsEnumPickerRow(
+            icon: "textformat.size",
+            label: "Text size",
+            cases: TextSize.allCases,
+            selectedRawValue: TextSizeStore.shared.size.rawValue,
+            title: { $0.label }
+        ) { TextSizeStore.shared.select(TextSize(rawValue: $0) ?? .default) }
     }
 
     private var menuBarStyleRow: some View {

@@ -64,7 +64,7 @@ struct SettingsHeader: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(YieldFonts.system(size: 9, weight: .semibold))
                         Text("Back")
                             .font(YieldFonts.label(11, weight: .medium))
                     }
@@ -83,7 +83,7 @@ struct SettingsHeader: View {
                 // Invisible spacer to center title
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(YieldFonts.system(size: 9, weight: .semibold))
                     Text("Back")
                         .font(YieldFonts.label(11, weight: .medium))
                 }

@@ -85,9 +85,9 @@ struct FavoritesCard: View {
                 favoritesStore.remove(projectId: fav.projectId, taskId: fav.taskId)
             } label: {
                 Image(systemName: "trash")
-                    .font(.system(size: 11))
+                    .font(YieldFonts.system(size: 11))
                     .foregroundStyle(YieldColors.textSecondary)
-                    .frame(width: 24, height: 24)
+                    .frame(width: YieldDimensions.sized(24), height: YieldDimensions.sized(24))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

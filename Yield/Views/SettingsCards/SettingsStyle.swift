@@ -66,12 +66,12 @@ extension View {
     func settingsRowIcon(size: CGFloat = 10) -> some View {
         if SettingsStyle.kit {
             self
-                .font(.system(size: 13))
+                .font(YieldFonts.system(size: 13))
                 .foregroundStyle(YieldColors.textSecondary)
                 .frame(width: 20)
         } else {
             self
-                .font(.system(size: size))
+                .font(YieldFonts.system(size: size))
                 .foregroundStyle(YieldColors.textSecondary)
                 .frame(width: 16)
         }
@@ -83,10 +83,10 @@ extension View {
     func settingsInlineIcon() -> some View {
         if SettingsStyle.kit {
             self
-                .font(.system(size: 13))
+                .font(YieldFonts.system(size: 13))
                 .frame(width: 20)
         } else {
-            self.font(.system(size: 10))
+            self.font(YieldFonts.system(size: 10))
         }
     }
 
@@ -198,7 +198,7 @@ struct SettingsActionRow: View {
                         .foregroundStyle(YieldColors.textSecondary)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .semibold))
+                    .font(YieldFonts.system(size: 8, weight: .semibold))
                     .foregroundStyle(YieldColors.textFaded(0.5))
             }
             .settingsRowPadding()

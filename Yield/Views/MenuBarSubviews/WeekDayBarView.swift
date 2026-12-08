@@ -63,7 +63,7 @@ struct WeekDayBarView: View {
                             .foregroundStyle((day.isToday || isFiltered) ? YieldColors.textPrimary : YieldColors.textSecondary)
                         if day.isLocked {
                             Image(systemName: "lock.fill")
-                                .font(.system(size: 7))
+                                .font(YieldFonts.system(size: 7))
                                 .foregroundStyle(YieldColors.textSecondary)
                                 .help("This day has been submitted in Harvest")
                         }
@@ -76,7 +76,7 @@ struct WeekDayBarView: View {
 
                         if day.isToday && isCurrent && isAnyTracking {
                             Image(systemName: "clock")
-                                .font(.system(size: 7))
+                                .font(YieldFonts.system(size: 7))
                                 .foregroundStyle(YieldColors.greenAccent)
                         }
                     }

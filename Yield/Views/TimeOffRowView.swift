@@ -20,7 +20,7 @@ struct TimeOffRowView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: "moon.zzz")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(YieldFonts.system(size: 10, weight: .semibold))
                         .foregroundStyle(YieldColors.textSecondary)
                     Text(block.dayLabels.isEmpty ? "This week" : block.dayLabels.joined(separator: ", "))
                         .font(YieldFonts.rowSubtitle)

@@ -751,7 +751,7 @@ struct ServiceErrorRow: View {
                             HStack(spacing: 2) {
                                 Text("Status page")
                                 Image(systemName: "arrow.up.right")
-                                    .font(.system(size: compact ? 8 : 9))
+                                    .font(YieldFonts.system(size: compact ? 8 : 9))
                             }
                             .font(YieldFonts.label(compact ? 10 : 11, weight: .medium))
                             .foregroundStyle(YieldColors.controlAccent)

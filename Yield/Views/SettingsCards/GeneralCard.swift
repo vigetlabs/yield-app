@@ -52,7 +52,7 @@ struct GeneralCard: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(YieldFonts.system(size: 9, weight: .semibold))
                         Text("Check for Updates")
                             .font(YieldFonts.settingsButton(10))
                     }

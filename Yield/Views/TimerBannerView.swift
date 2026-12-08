@@ -361,8 +361,8 @@ struct TimerBannerView: View {
     /// its small filled glyphs in bordered squares.
     private static var controlGlyphFont: Font {
         ThemeStore.shared.theme.usesKitStyle
-            ? .system(size: 13, weight: .semibold)
-            : .system(size: 10)
+            ? YieldFonts.system(size: 13, weight: .semibold)
+            : YieldFonts.system(size: 10)
     }
 
     private static var controlSize: CGFloat {
@@ -400,7 +400,7 @@ struct TimerBannerView: View {
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
             if source != nil {
                 Image(systemName: ended ? "calendar.badge.exclamationmark" : "calendar")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(YieldFonts.system(size: 10, weight: .semibold))
                     .foregroundStyle(YieldStatusColors.meeting)
             }
             Text(notes.map { "\(taskName) · \($0)" } ?? taskName)
@@ -430,9 +430,9 @@ struct TimerBannerView: View {
     private var actionRevealZone: some View {
         ZStack(alignment: .trailing) {
             Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .semibold))
+                .font(YieldFonts.system(size: 11, weight: .semibold))
                 .foregroundStyle(YieldColors.textSecondary)
-                .frame(width: 22, height: 22)
+                .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                 .opacity(showPeekIcon ? 1 : 0)
 
             overflowActionsBar
@@ -497,9 +497,9 @@ struct TimerBannerView: View {
         let disabled = viewModel.isHarvestDown || currentEntry == nil
         return Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 14, weight: .semibold))
+                .font(YieldFonts.system(size: 14, weight: .semibold))
                 .foregroundStyle(YieldColors.textSecondary)
-                .frame(width: 22, height: 22)
+                .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

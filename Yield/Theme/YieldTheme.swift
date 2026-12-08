@@ -64,14 +64,22 @@ enum YieldTheme: String, CaseIterable {
         }
     }
 
-    /// The size a family function draws at. System has a floor of
-    /// 11pt: the ~80 call sites that pass a literal were written for
-    /// Editorial, whose 9pt and 10pt captions are too small to read
-    /// comfortably in this theme's wider type. Deliberately smaller
-    /// text (the badge's tracked capitals) asks for Manrope directly.
+    /// The size a family function draws at, before the text size
+    /// setting. System has a floor of 11pt: the ~80 call sites that
+    /// pass a literal were written for Editorial, whose 9pt and 10pt
+    /// captions are too small to read comfortably in this theme's
+    /// wider type. Deliberately smaller text (the badge's tracked
+    /// capitals) asks for Manrope directly.
     private func scaled(_ size: CGFloat) -> CGFloat {
         let size = scale == 1 ? size : (size * scale).rounded()
         return self == .system ? max(size, Self.systemMinimumSize) : size
+    }
+
+    /// The text size setting, applied to a size. Every font in the app
+    /// passes through here exactly once: Manrope in `manrope(_:_:)`,
+    /// the Editorial families in their branches below.
+    static func sized(_ size: CGFloat) -> CGFloat {
+        TextSizeStore.shared.size.scaled(size)
     }
 
     static let systemMinimumSize: CGFloat = 11
@@ -81,7 +89,7 @@ enum YieldTheme: String, CaseIterable {
     /// Titles: week dates, project names, task names, form fields.
     func title(_ size: CGFloat) -> Font {
         switch self {
-        case .editorial: return .custom("Newsreader-Regular", size: size)
+        case .editorial: return .custom("Newsreader-Regular", size: Self.sized(size))
         case .system:    return Self.manrope(scaled(size), .semibold)
         }
     }
@@ -90,6 +98,7 @@ enum YieldTheme: String, CaseIterable {
     func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         switch self {
         case .editorial:
+            let size = Self.sized(size)
             // DM Sans stops at SemiBold; heavier asks get its heaviest.
             switch ContrastStore.shared.weight(weight) {
             case .medium:                         return .custom("DMSans-Medium", size: size)
@@ -105,6 +114,7 @@ enum YieldTheme: String, CaseIterable {
     func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         switch self {
         case .editorial:
+            let size = Self.sized(size)
             // JetBrains Mono is bundled at Regular and Medium only.
             switch ContrastStore.shared.weight(weight) {
             case .medium, .semibold, .bold, .heavy, .black:
@@ -136,7 +146,7 @@ enum YieldTheme: String, CaseIterable {
     /// Every Manrope font goes through here, so high contrast's
     /// heavier weights reach the presets as well as the family calls.
     static func manrope(_ size: CGFloat, _ weight: Font.Weight) -> Font {
-        .custom(manropeName(ContrastStore.shared.weight(weight)), size: size)
+        .custom(manropeName(ContrastStore.shared.weight(weight)), size: sized(size))
     }
 
     // MARK: - Font families (AppKit)
@@ -145,11 +155,14 @@ enum YieldTheme: String, CaseIterable {
     /// take a SwiftUI `Font`. Same role mapping as above.
     func nsTitle(_ size: CGFloat) -> NSFont {
         switch self {
-        case .editorial: return NSFont(name: "Newsreader-Regular", size: size) ?? .systemFont(ofSize: size)
+        case .editorial:
+            let size = Self.sized(size)
+            return NSFont(name: "Newsreader-Regular", size: size) ?? .systemFont(ofSize: size)
         case .system:
             let bold = ContrastStore.shared.isHigh
-            return NSFont(name: bold ? "Manrope-Bold" : "Manrope-SemiBold", size: scaled(size))
-                ?? .systemFont(ofSize: scaled(size), weight: bold ? .bold : .semibold)
+            let size = Self.sized(scaled(size))
+            return NSFont(name: bold ? "Manrope-Bold" : "Manrope-SemiBold", size: size)
+                ?? .systemFont(ofSize: size, weight: bold ? .bold : .semibold)
         }
     }
 
@@ -157,6 +170,7 @@ enum YieldTheme: String, CaseIterable {
         let weight = ContrastStore.shared.weight(weight)
         switch self {
         case .editorial:
+            let size = Self.sized(size)
             let name: String
             switch weight {
             case .medium:                          name = "DMSans-Medium"
@@ -173,7 +187,8 @@ enum YieldTheme: String, CaseIterable {
             case .heavy, .black: name = "Manrope-ExtraBold"
             default:             name = "Manrope-Regular"
             }
-            return NSFont(name: name, size: scaled(size)) ?? .systemFont(ofSize: scaled(size), weight: weight)
+            let size = Self.sized(scaled(size))
+            return NSFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: weight)
         }
     }
 
@@ -288,7 +303,7 @@ enum YieldTheme: String, CaseIterable {
     // Text buttons (+ Timer, Start Timer, Cancel, Delete…). System's are
     // a touch taller and rest at full opacity; Editorial's rest at 80%
     // and brighten on hover, as they always have.
-    var buttonHeight: CGFloat            { self == .editorial ? 22 : 32 }
+    var buttonHeight: CGFloat            { Self.sized(self == .editorial ? 22 : 32) }
     var buttonHorizontalPadding: CGFloat { self == .editorial ? 11 : 12 }
     /// High contrast rests every button at full strength.
     var buttonRestingOpacity: Double     { self == .editorial && !ContrastStore.shared.isHigh ? 0.8 : 1.0 }
@@ -303,17 +318,20 @@ enum YieldTheme: String, CaseIterable {
     var buttonLabelTracking: CGFloat     { self == .editorial ? 0 : 0.6 }
     /// Header icon chips (week chevrons, calendar). Editorial's are a
     /// 24×22 rectangle; System's are square so the clip makes a circle.
-    var headerIconWidth: CGFloat         { self == .editorial ? 24 : 32 }
+    var headerIconWidth: CGFloat         { Self.sized(self == .editorial ? 24 : 32) }
 
     // MARK: - Dimensions
 
     // Rows use the grouped layout: two lines on each side, so a booked
     // and an unbooked row are the same height.
 
-    var projectRowHeight: CGFloat           { self == .editorial ? 56 : 58 }
+    // Heights that hold a line of text grow with the text size
+    // setting, so a larger size never clips.
+
+    var projectRowHeight: CGFloat           { Self.sized(self == .editorial ? 56 : 58) }
     var progressBarWidth: CGFloat           { self == .editorial ? 104 : 140 }
-    var controlHeight: CGFloat              { self == .editorial ? 32 : 34 }
-    var inputFieldHeight: CGFloat           { self == .editorial ? 52 : 56 }
+    var controlHeight: CGFloat              { Self.sized(self == .editorial ? 32 : 34) }
+    var inputFieldHeight: CGFloat           { Self.sized(self == .editorial ? 52 : 56) }
 }
 
 /// Holds the active theme and persists the choice.
@@ -446,5 +464,73 @@ final class ContrastStore {
         case .heavy, .black: return weight
         default:        return .medium
         }
+    }
+}
+
+// MARK: - Text size
+
+/// Settings → Display → Text size. macOS has no system text size that
+/// reaches a third-party app, so Yield has its own. Fixed steps rather
+/// than a slider: the panel's layout is tuned at each one.
+enum TextSize: String, CaseIterable {
+    case standard, large, larger
+
+    static let `default`: TextSize = .standard
+
+    var label: String {
+        switch self {
+        case .standard: return "Default"
+        case .large:    return "Large"
+        case .larger:   return "Larger"
+        }
+    }
+
+    var factor: CGFloat {
+        switch self {
+        case .standard: return 1
+        case .large:    return 1.15
+        case .larger:   return 1.3
+        }
+    }
+
+    /// `size` at this step, to the half point.
+    func scaled(_ size: CGFloat) -> CGFloat {
+        self == .standard ? size : (size * factor * 2).rounded() / 2
+    }
+
+    /// The panel's width at this step. It grows by less than the text
+    /// does: the menu bar panel has to fit beside the screen edge, and
+    /// most of a row's growth is in height.
+    var panelWidth: CGFloat {
+        switch self {
+        case .standard: return 540
+        case .large:    return 590
+        case .larger:   return 640
+        }
+    }
+}
+
+/// The text size, read by every font and by the dimensions that hold
+/// text. `@Observable` for the same reason as `ThemeStore`: changing
+/// it re-renders every view that read a token.
+///
+/// The widgets don't scale: WidgetKit fixes their size, and their type
+/// is set to fill it. The extension never selects a size, so it stays
+/// at the default.
+@Observable
+final class TextSizeStore {
+    static let shared = TextSizeStore()
+
+    private(set) var size: TextSize
+
+    private init() {
+        let raw = UserDefaults.standard.string(forKey: DefaultsKey.textSize) ?? TextSize.default.rawValue
+        size = TextSize(rawValue: raw) ?? .default
+    }
+
+    func select(_ size: TextSize) {
+        guard size != self.size else { return }
+        self.size = size
+        UserDefaults.standard.set(size.rawValue, forKey: DefaultsKey.textSize)
     }
 }

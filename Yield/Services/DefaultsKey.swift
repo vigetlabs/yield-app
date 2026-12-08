@@ -16,6 +16,8 @@ enum DefaultsKey {
     static let uiTheme = "uiTheme"
     /// `ContrastMode` raw value. Read by `ContrastStore` at launch.
     static let contrastMode = "contrastMode"
+    /// `TextSize` raw value. Read by `TextSizeStore` at launch.
+    static let textSize = "textSize"
     static let menuBarLabelMode = "menuBarLabelMode"
     /// Selected `MenuBarStyle` raw value — which graphic the menu bar
     /// item draws. `menuBarLabelMode` (the text) is a separate axis.

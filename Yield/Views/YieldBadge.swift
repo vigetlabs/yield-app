@@ -27,7 +27,7 @@ struct YieldBadge: View {
             .foregroundStyle(ink ?? tint)
             .lineLimit(1)
             .padding(.horizontal, 5)
-            .frame(height: 16)
+            .frame(height: YieldDimensions.sized(16))
             .background(neutral ? YieldColors.surfaceActive : tint.opacity(0.14))
             .clipShape(RoundedRectangle(cornerRadius: 4))
     }

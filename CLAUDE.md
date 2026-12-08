@@ -49,6 +49,7 @@ Yield/
 - **Project sorting**: tracking projects first → most recently tracked → alphabetical
 - **Status thresholds**: ±10% of booked hours (min 0.5h) determines on-track/under/over
 - **High contrast**: Settings → Display → Contrast (System follows macOS's Increase contrast; High/Standard override it). `ContrastStore` holds it; colour tokens swap to `YieldColors.HighContrast` (text ≥ 7:1, checked by `ContrastTests`) and font weights step up one. The widgets get the resolved value in the snapshot
+- **Text size**: Settings → Display → Text size (Default / Large / Larger: 1.0×, 1.15×, 1.3×). `TextSizeStore` holds it; every font scales once at its source (`YieldTheme.sized`; SF Symbols via `YieldFonts.system(size:)`, never `.system(size:)` directly), text-holding dimensions and icon boxes via `YieldDimensions.sized`, and the panel widens (540 / 590 / 640). Not the menu bar item or the widgets
 - **Credentials**: stored in UserDefaults (`harvestToken`, `harvestAccountId`, `forecastAccountId`); single Harvest PAT is shared with Forecast API
 
 ## Desktop Widgets

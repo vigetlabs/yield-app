@@ -20,7 +20,7 @@ struct IdleAlertView: View {
             // Header
             VStack(spacing: 12) {
                 Image(systemName: "moon.zzz.fill")
-                    .font(.system(size: 28))
+                    .font(YieldFonts.system(size: 28))
                     .foregroundStyle(YieldColors.yellowAccent)
 
                 Text("Idle for \(label)")
@@ -164,7 +164,7 @@ private struct IdleActionButtonView: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: kit ? 13 : 11, weight: kit ? .semibold : .regular))
+                    .font(YieldFonts.system(size: kit ? 13 : 11, weight: kit ? .semibold : .regular))
                     .foregroundStyle(isSecondary ? YieldColors.textSecondary : YieldColors.yellowAccent)
                     .frame(width: kit ? 20 : 18)
 

@@ -25,7 +25,7 @@ struct AccountCard: View {
                             .font(YieldFonts.label(11, weight: .semibold))
                             .foregroundStyle(YieldColors.greenAccent)
                     }
-                    .frame(width: 32, height: 32)
+                    .frame(width: YieldDimensions.sized(32), height: YieldDimensions.sized(32))
 
                     VStack(alignment: .leading, spacing: 2) {
                         if let name = oAuthService.userName {
@@ -109,7 +109,7 @@ struct AccountCard: View {
                                     .controlSize(.small)
                             } else {
                                 Image(systemName: "person.crop.circle.badge.checkmark")
-                                    .font(.system(size: 11))
+                                    .font(YieldFonts.system(size: 11))
                             }
                             Text("Sign in with Harvest")
                                 .font(YieldFonts.settingsButton(11))

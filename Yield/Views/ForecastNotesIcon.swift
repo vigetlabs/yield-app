@@ -19,7 +19,7 @@ struct ForecastNotesIcon: View {
         // meeting marks use. These are notes someone left on the
         // booking, so a bubble says it better anyway.
         Image(systemName: "text.bubble")
-            .font(.system(size: 14))
+            .font(YieldFonts.system(size: 14))
             .foregroundStyle(YieldColors.textSecondary)
             .onHover { hovering in
                 hoverTask?.cancel()

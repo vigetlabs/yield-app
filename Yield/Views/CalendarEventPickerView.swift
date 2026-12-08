@@ -103,7 +103,7 @@ struct CalendarEventPickerView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(YieldFonts.system(size: 9, weight: .semibold))
                         Text("Back")
                             .font(YieldFonts.label(11, weight: .medium))
                     }
@@ -122,7 +122,7 @@ struct CalendarEventPickerView: View {
                 // Symmetry spacer so the title stays centered.
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(YieldFonts.system(size: 9, weight: .semibold))
                     Text("Back")
                         .font(YieldFonts.label(11, weight: .medium))
                 }
@@ -156,7 +156,7 @@ struct CalendarEventPickerView: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "calendar")
-                .font(.system(size: 22, weight: .light))
+                .font(YieldFonts.system(size: 22, weight: .light))
                 .foregroundStyle(YieldColors.textSecondary)
             Text("No events on your calendar today.")
                 .font(YieldFonts.label(11))
@@ -179,7 +179,7 @@ struct CalendarEventPickerView: View {
     private func errorState(_ message: String) -> some View {
         VStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 22, weight: .light))
+                .font(YieldFonts.system(size: 22, weight: .light))
                 .foregroundStyle(YieldStatusColors.errorText(editorialOpacity: 0.8))
             Text(message)
                 .font(YieldFonts.label(11))
@@ -518,9 +518,9 @@ private struct EventBlockView: View {
     private func actionIcon(_ systemImage: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .semibold))
+                .font(YieldFonts.system(size: 12, weight: .semibold))
                 .foregroundStyle(YieldColors.textSecondary)
-                .frame(width: 20, height: 20)
+                .frame(width: YieldDimensions.sized(20), height: YieldDimensions.sized(20))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

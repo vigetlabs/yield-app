@@ -45,7 +45,7 @@ struct MeetingPromptBarView: View {
                             .truncationMode(.tail)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Image(systemName: "calendar.badge.clock")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(YieldFonts.system(size: 10, weight: .semibold))
                                 .foregroundStyle(YieldStatusColors.meeting)
                             Text(statusLine(now: now))
                                 .font(YieldFonts.rowSubtitle)
@@ -71,9 +71,9 @@ struct MeetingPromptBarView: View {
                         }
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(YieldFonts.system(size: 10, weight: .semibold))
                             .foregroundStyle(YieldColors.textSecondary)
-                            .frame(width: 22, height: 22)
+                            .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

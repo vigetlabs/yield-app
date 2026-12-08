@@ -33,7 +33,7 @@ struct HarvestLinkIcon: View {
     var body: some View {
         if state != .linked {
             Image(systemName: symbolName)
-                .font(.system(size: 13))
+                .font(YieldFonts.system(size: 13))
                 .foregroundStyle(tint)
                 .onHover { hovering in
                     hoverTask?.cancel()

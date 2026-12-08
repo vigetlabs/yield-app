@@ -6,7 +6,7 @@ struct ServiceWarningBanner: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11))
+                .font(YieldFonts.system(size: 11))
                 .foregroundStyle(YieldColors.yellowAccent)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -77,7 +77,7 @@ struct RetryLoadButton: View {
     private func label(iconSize: CGFloat, spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
             Image(systemName: "arrow.clockwise")
-                .font(.system(size: iconSize, weight: .semibold))
+                .font(YieldFonts.system(size: iconSize, weight: .semibold))
             Text("Try again")
         }
     }

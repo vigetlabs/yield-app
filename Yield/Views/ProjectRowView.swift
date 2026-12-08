@@ -297,9 +297,9 @@ struct ProjectRowView: View {
                 // edge so the visual swap happens in place.
                 ZStack(alignment: .trailing) {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(YieldFonts.system(size: 11, weight: .semibold))
                         .foregroundStyle(YieldColors.textSecondary)
-                        .frame(width: 22, height: 22)
+                        .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                         .opacity(showPeekIcon ? 1 : 0)
 
                     quickActionsBar
@@ -457,9 +457,9 @@ struct ProjectRowView: View {
     private func quickActionButton(systemImage: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 14, weight: .semibold))
+                .font(YieldFonts.system(size: 14, weight: .semibold))
                 .foregroundStyle(YieldColors.textSecondary)
-                .frame(width: 22, height: 22)
+                .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -801,13 +801,13 @@ struct TaskEntryRowView: View {
                 HStack(spacing: 8) {
                     if entry.isRunning {
                         Image(systemName: "clock")
-                            .font(.system(size: 9))
+                            .font(YieldFonts.system(size: 9))
                             .foregroundStyle(YieldColors.greenAccent)
                     }
 
                     if entry.isLocked {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 8))
+                            .font(YieldFonts.system(size: 8))
                             .foregroundStyle(YieldColors.textSecondary)
                             .help("Submitted in Harvest, so it can’t be changed")
                     }
@@ -864,16 +864,16 @@ struct TaskEntryRowView: View {
                 // rows' Continue-today zone.
                 ZStack(alignment: .trailing) {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(YieldFonts.system(size: 11, weight: .semibold))
                         .foregroundStyle(YieldColors.textSecondary)
-                        .frame(width: 22, height: 22)
+                        .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                         .opacity(isHovered && !isActionZoneHovered ? 1 : 0)
 
                     Button(action: { onMoveTime?() }) {
                         Image(systemName: "arrow.turn.up.right")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(YieldFonts.system(size: 14, weight: .semibold))
                             .foregroundStyle(YieldColors.textSecondary)
-                            .frame(width: 22, height: 22)
+                            .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -899,8 +899,8 @@ struct TaskEntryRowView: View {
                         ? (entry.isRunning ? "stop" : "play")
                         : (entry.isRunning ? "stop.fill" : "play.fill"))
                         .font(ThemeStore.shared.theme.usesKitStyle
-                            ? .system(size: 11, weight: .semibold)
-                            : .system(size: 10))
+                            ? YieldFonts.system(size: 11, weight: .semibold)
+                            : YieldFonts.system(size: 10))
                 }
                 .buttonStyle(TimerControlButtonStyle(
                     borderColor: entry.isRunning ? YieldColors.greenAccent : YieldColors.buttonBorder,
@@ -936,9 +936,9 @@ struct TaskEntryRowView: View {
                 // happens in place with no second reflow.
                 ZStack(alignment: .trailing) {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(YieldFonts.system(size: 11, weight: .semibold))
                         .foregroundStyle(YieldColors.textSecondary)
-                        .frame(width: 22, height: 22)
+                        .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                         .opacity(isHovered && !isActionZoneHovered ? 1 : 0)
 
                     // Styled to match the project-header quick-action
@@ -948,9 +948,9 @@ struct TaskEntryRowView: View {
                     // read as the same control at different levels.
                     Button(action: { onCopyToToday?() }) {
                         Image(systemName: "bolt.fill")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(YieldFonts.system(size: 14, weight: .semibold))
                             .foregroundStyle(YieldColors.textSecondary)
-                            .frame(width: 22, height: 22)
+                            .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

@@ -62,7 +62,7 @@ enum ProjectRowHeader {
 
                 if ctx.hasEntries {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(YieldFonts.system(size: 9, weight: .semibold))
                         .foregroundStyle(YieldColors.textPrimary)
                         .rotationEffect(.degrees(ctx.isExpanded ? 180 : 0))
                         .animation(.easeInOut(duration: 0.15), value: ctx.isExpanded)

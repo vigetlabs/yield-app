@@ -223,7 +223,7 @@ struct TimerControlButtonStyle: ButtonStyle {
         let resolvedBorder = (destructiveOnHover && isHovered) ? YieldStatusColors.over : borderColor
         if filled {
             return AnyView(configuration.label
-                .font(.system(size: 10, weight: .bold))
+                .font(YieldFonts.system(size: 10, weight: .bold))
                 .foregroundStyle(resolvedForeground)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
@@ -235,7 +235,7 @@ struct TimerControlButtonStyle: ButtonStyle {
                 })
         }
         return AnyView(configuration.label
-            .font(.system(size: 10))
+            .font(YieldFonts.system(size: 10))
             .foregroundStyle(resolvedForeground)
             .frame(width: size, height: size)
             .contentShape(Rectangle())

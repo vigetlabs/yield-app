@@ -16,6 +16,7 @@ enum PreferencesReset {
         DefaultsKey.appearanceMode: AppearanceMode.default.rawValue,
         DefaultsKey.uiTheme: YieldTheme.default.rawValue,
         DefaultsKey.contrastMode: ContrastMode.default.rawValue,
+        DefaultsKey.textSize: TextSize.default.rawValue,
         DefaultsKey.menuBarLabelMode: MenuBarLabelMode.projectTime.rawValue,
         DefaultsKey.menuBarStyle: MenuBarStyle.default.rawValue,
         DefaultsKey.meetingCountdownMode: MeetingCountdownMode.default.rawValue,

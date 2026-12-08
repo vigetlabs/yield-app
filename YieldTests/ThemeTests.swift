@@ -91,7 +91,8 @@ final class ThemeSnapshotTests: XCTestCase {
     /// Renders every panel surface in both themes, Editorial first, to
     /// `YIELD_SNAPSHOT_DIR` as `<surface>-<theme>-<appearance>.png`, for
     /// comparing the two looks side by side. Set
-    /// `YIELD_SNAPSHOT_CONTRAST=high` to render them in high contrast.
+    /// `YIELD_SNAPSHOT_CONTRAST=high` to render them in high contrast,
+    /// and `YIELD_SNAPSHOT_TEXT_SIZE` to `large` or `larger`.
     func test_renderThemes() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let dir = environment["YIELD_SNAPSHOT_DIR"] else {
@@ -102,10 +103,13 @@ final class ThemeSnapshotTests: XCTestCase {
 
         let original = ThemeStore.shared.theme
         let originalContrast = ContrastStore.shared.mode
+        let originalTextSize = TextSizeStore.shared.size
         ContrastStore.shared.select(environment["YIELD_SNAPSHOT_CONTRAST"] == "high" ? .high : .standard)
+        TextSizeStore.shared.select(environment["YIELD_SNAPSHOT_TEXT_SIZE"].flatMap(TextSize.init) ?? .standard)
         defer {
             ThemeStore.shared.select(original)
             ContrastStore.shared.select(originalContrast)
+            TextSizeStore.shared.select(originalTextSize)
             NSApp.appearance = nil
         }
 
