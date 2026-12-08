@@ -68,7 +68,7 @@ struct PostMeetingReminderBarView: View {
                 // Per-event dismiss — the timer keeps running; the
                 // reminder just stops asking.
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                         viewModel.dismissPostMeetingReminder()
                     }
                 } label: {

@@ -217,7 +217,7 @@ struct TimerBannerView: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.1)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) {
                 isHovered = hovering
             }
         }
@@ -490,7 +490,7 @@ struct TimerBannerView: View {
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.1)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) {
                 isActionZoneHovered = hovering
             }
         }

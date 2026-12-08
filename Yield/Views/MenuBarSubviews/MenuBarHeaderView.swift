@@ -61,9 +61,9 @@ struct MenuBarHeaderView: View {
 
                 timerButton
             }
-            .animation(.easeInOut(duration: 0.15), value: viewModel.isLoading)
-            .animation(.easeInOut(duration: 0.15), value: viewModel.isLoadingOtherWeek)
-            .animation(.easeInOut(duration: 0.15), value: viewModel.isViewingOtherWeek)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.15)), value: viewModel.isLoading)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.15)), value: viewModel.isLoadingOtherWeek)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.15)), value: viewModel.isViewingOtherWeek)
             // One left margin for the whole panel — the 19pt the timer
             // bar, client names and project names sit on.
             .padding(.leading, Self.leadingInset)
@@ -141,14 +141,14 @@ struct MenuBarHeaderView: View {
         if ThemeStore.shared.theme.usesKitStyle {
             HStack(spacing: 6) {
                 HeaderIconButton(systemImage: "chevron.left", help: "Previous week") {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                         viewModel.goBackWeek()
                     }
                 }
                 .clipShape(Circle())
 
                 HeaderIconButton(systemImage: "chevron.right", help: "Next week") {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                         viewModel.advanceWeek()
                     }
                 }
@@ -157,7 +157,7 @@ struct MenuBarHeaderView: View {
         } else {
             HStack(spacing: 0) {
                 HeaderIconButton(systemImage: "chevron.left", help: "Previous week") {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                         viewModel.goBackWeek()
                     }
                 }
@@ -169,7 +169,7 @@ struct MenuBarHeaderView: View {
                     .frame(width: 0.5, height: YieldDimensions.buttonHeight)
 
                 HeaderIconButton(systemImage: "chevron.right", help: "Next week") {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                         viewModel.advanceWeek()
                     }
                 }
@@ -182,7 +182,7 @@ struct MenuBarHeaderView: View {
     /// treatment so the row of header controls reads cohesively.
     private var thisWeekPill: some View {
         HeaderTextButton(title: "This Week") {
-            withAnimation(.easeInOut(duration: 0.15)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                 viewModel.returnToCurrentWeek()
             }
         }
@@ -229,7 +229,7 @@ struct MenuBarHeaderView: View {
         // reflow too — the value-keyed modifier alone doesn't
         // propagate through to AppKit's NSPanel resize, so the panel
         // snaps to the new height while the rows animate.
-        withAnimation(.easeInOut(duration: 0.22)) {
+        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.22))) {
             viewModel.selectTab(tab)
         }
     }
@@ -277,7 +277,7 @@ struct MenuBarHeaderView: View {
             if !isChart, viewModel.selectedTab != .chart {
                 lastListTab = viewModel.selectedTab
             }
-            withAnimation(.easeInOut(duration: 0.22)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.22))) {
                 viewModel.selectTab(isChart ? lastListTab : .chart)
             }
         }
@@ -301,7 +301,7 @@ struct MenuBarHeaderView: View {
             systemImage: "calendar",
             help: "New timer from a calendar event"
         ) {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                 onOpenCalendarTimerForm?()
             }
         }
@@ -311,7 +311,7 @@ struct MenuBarHeaderView: View {
 
     private var timerButton: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                 onToggleNewTimerForm()
             }
         } label: {

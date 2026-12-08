@@ -125,10 +125,10 @@ struct MenuBarContentView: View {
             ZStack(alignment: .top) {
                 if viewModel.idleAlertState != nil && !viewModel.idleAlertInWindow {
                     IdleAlertView(viewModel: viewModel)
-                        .transition(.opacity.animation(.easeInOut(duration: 0.2)))
+                        .transition(.opacity.animation(YieldMotion.layout(.easeInOut(duration: 0.2))))
                 } else if showSettings {
                     SettingsView(oAuthService: AppState.shared.oAuthService) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                             showSettings = false
                         }
                     }
@@ -145,7 +145,7 @@ struct MenuBarContentView: View {
                         meetingEvent: formMeetingEvent,
                         timerMovePrefillHours: formTimerMovePrefillHours
                     ) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                             if viewModel.pendingIdleMove != nil {
                                 viewModel.idleMoveCancel()
                             }
@@ -176,16 +176,16 @@ struct MenuBarContentView: View {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: showSettings)
-            .animation(.easeInOut(duration: 0.2), value: showNewTimerForm)
-            .animation(.easeInOut(duration: 0.2), value: editingEntry?.id)
-            .animation(.easeInOut(duration: 0.2), value: viewModel.idleAlertState != nil)
-            .animation(.easeInOut(duration: 0.2), value: viewModel.pendingIdleMove != nil)
-            .animation(.easeInOut(duration: 0.2), value: viewModel.pendingTimerMove != nil)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.2)), value: showSettings)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.2)), value: showNewTimerForm)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.2)), value: editingEntry?.id)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.2)), value: viewModel.idleAlertState != nil)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.2)), value: viewModel.pendingIdleMove != nil)
+            .animation(YieldMotion.layout(.easeInOut(duration: 0.2)), value: viewModel.pendingTimerMove != nil)
 
             if viewModel.idleAlertState == nil && viewModel.pendingIdleMove == nil && viewModel.pendingTimerMove == nil && !showSettings && !showNewTimerForm && editingEntry == nil {
                 MenuBarFooterView(viewModel: viewModel) {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                         showSettings = true
                     }
                 }
@@ -204,7 +204,7 @@ struct MenuBarContentView: View {
         // level so parent reflow and panel resize share its animation
         // context — scoped to just `TimerBannerView`, the parent would
         // snap discretely around the smoothly-animating banner.
-        .animation(.spring(response: 0.42, dampingFraction: 0.84), value: viewModel.isTimerBannerVisible)
+        .animation(YieldMotion.layout(.spring(response: 0.42, dampingFraction: 0.84)), value: viewModel.isTimerBannerVisible)
     }
 
     /// Maximum height for the project-list ScrollView. The 120pt floor
@@ -321,8 +321,8 @@ struct MenuBarContentView: View {
         // Tab changes are handled by `withAnimation` on the tab
         // button (which also covers the panel's NSPanel resize),
         // not via a value-keyed `.animation(value: selectedTab)`.
-        .animation(.easeInOut(duration: 0.22), value: viewModel.weekOffset)
-        .animation(.easeInOut(duration: 0.22), value: viewModel.displayedFilteredStatuses.map(\.id))
+        .animation(YieldMotion.layout(.easeInOut(duration: 0.22)), value: viewModel.weekOffset)
+        .animation(YieldMotion.layout(.easeInOut(duration: 0.22)), value: viewModel.displayedFilteredStatuses.map(\.id))
     }
 
     /// The variable-height project / chart / empty-state region inside
@@ -384,7 +384,7 @@ struct MenuBarContentView: View {
                 Task { await viewModel.toggleEntryTimer(entryId: entryId, isRunning: isRunning) }
             },
             onEditEntry: { entry in
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     editingEntry = entry
                 }
             },
@@ -408,13 +408,13 @@ struct MenuBarContentView: View {
             onMoveEntry: { entry in
                 // Setting `pendingTimerMove` presents the move form,
                 // same as the banner's Move Time.
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     viewModel.startTimerMove(from: entry)
                 }
             },
             isHarvestDown: viewModel.isHarvestDown,
             onStartTimerForProject: {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     preselectedProjectId = project.harvestProjectId
                     showNewTimerForm = true
                 }
@@ -442,7 +442,7 @@ struct MenuBarContentView: View {
         TimerBannerView(
             viewModel: viewModel,
             onEditEntry: { entry in
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     editingEntry = entry
                 }
             },
@@ -450,7 +450,7 @@ struct MenuBarContentView: View {
                 Task { await viewModel.deleteTimeEntry(entryId: entry.id) }
             },
             onStartTimer: {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     showNewTimerForm = true
                 }
             }
@@ -478,7 +478,7 @@ struct MenuBarContentView: View {
             // move mode only when there's a running timer with at
             // least a minute worth moving; otherwise a plain start.
             let moveHours = viewModel.meetingPromptMoveHours()
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                 // The prompt is NOT dismissed here — the form covers
                 // the panel, so the bar just waits underneath. Backing
                 // out returns to it; a form commit finalizes it via
@@ -502,7 +502,7 @@ struct MenuBarContentView: View {
     /// (`settlePostMeetingReminderForMove`).
     private func moveTimeForPostMeetingReminder() {
         let overage = viewModel.postMeetingOverageHours()
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
             formTimerMovePrefillHours = overage
             viewModel.startTimerMove()
         }

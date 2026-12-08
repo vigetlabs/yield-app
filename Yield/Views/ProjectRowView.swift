@@ -93,7 +93,7 @@ struct ProjectRowView: View {
                 .background(ProjectRowHeader.background(isHovered: isHovered, isExpanded: isExpanded))
                 .contentShape(Rectangle())
                 .onHover { hovering in
-                    withAnimation(.easeInOut(duration: 0.1)) { isHovered = hovering }
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) { isHovered = hovering }
                 }
 
             // The right-click menu attaches to the Button (not the
@@ -104,7 +104,7 @@ struct ProjectRowView: View {
             // hover-only quick actions as its actions.
             if hasEntries {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                         expandedOverride = !isExpanded
                     }
                 } label: {
@@ -204,7 +204,7 @@ struct ProjectRowView: View {
         // anyway — leaving it stuck open is just visual dead space.
         .onChange(of: visibleEntries.isEmpty) { _, isEmpty in
             if isEmpty, isExpanded {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     expandedOverride = false
                 }
             }
@@ -339,7 +339,7 @@ struct ProjectRowView: View {
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.1)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) {
                 isActionZoneHovered = hovering
             }
         }
@@ -582,7 +582,7 @@ struct ProgressBarView: View {
                     width: YieldDimensions.progressBarWidth * bookedFill,
                     height: YieldDimensions.progressBarHeight
                 )
-                .animation(.easeInOut(duration: 0.4), value: bookedFill)
+                .animation(YieldMotion.layout(.easeInOut(duration: 0.4)), value: bookedFill)
 
             // Day overlay: full-opacity slice of the week fill.
             if dayLogged != nil {
@@ -592,7 +592,7 @@ struct ProgressBarView: View {
                         width: YieldDimensions.progressBarWidth * dayFill,
                         height: YieldDimensions.progressBarHeight
                     )
-                    .animation(.easeInOut(duration: 0.4), value: dayFill)
+                    .animation(YieldMotion.layout(.easeInOut(duration: 0.4)), value: dayFill)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: YieldRadius.progressBar))
@@ -718,7 +718,7 @@ struct SegmentedProgressBarView: View {
         .accessibilityValue(accessibilitySummary)
         .onChange(of: isDrawerExpanded) { _, expanded in
             if expanded {
-                withAnimation(.easeOut(duration: 0.6).delay(0.1)) {
+                withAnimation(YieldMotion.layout(.easeOut(duration: 0.6).delay(0.1))) {
                     fillProgress = 1
                 }
             } else {
@@ -966,7 +966,7 @@ struct TaskEntryRowView: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .onHover { hovering in
-                    withAnimation(.easeInOut(duration: 0.1)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) {
                         isActionZoneHovered = hovering
                     }
                 }
@@ -1053,7 +1053,7 @@ struct TaskEntryRowView: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .onHover { hovering in
-                    withAnimation(.easeInOut(duration: 0.1)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) {
                         isActionZoneHovered = hovering
                     }
                 }
@@ -1069,7 +1069,7 @@ struct TaskEntryRowView: View {
                 .fill(isHovered ? YieldColors.surfaceActive : Color.clear)
         )
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.1)) { isHovered = hovering }
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) { isHovered = hovering }
         }
         .contextMenu {
             if !isReadOnly {

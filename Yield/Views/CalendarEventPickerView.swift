@@ -79,7 +79,7 @@ struct CalendarEventPickerView: View {
             if let cached = viewModel.cachedCalendarEvents {
                 await viewModel.refreshCalendarEventsIfStale()
                 if let fresh = viewModel.cachedCalendarEvents, fresh != cached {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                         phase = fresh.isEmpty ? .empty : .loaded(fresh)
                     }
                 }
@@ -328,7 +328,7 @@ struct CalendarEventPickerView: View {
         } catch {
             resolved = .error("Couldn't reach Google Calendar.\n\(error.localizedDescription)")
         }
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
             phase = resolved
         }
     }

@@ -69,7 +69,7 @@ struct MeetingPromptBarView: View {
 
                     // Per-event dismiss — quiet for the rest of the day.
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                             viewModel.dismissMeetingPrompt()
                         }
                     } label: {
@@ -89,7 +89,7 @@ struct MeetingPromptBarView: View {
                 // it reads as the exception rather than a peer action.
                 // Undoable from the Calendar settings card.
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                         viewModel.muteMeetingPrompt()
                     }
                 } label: {

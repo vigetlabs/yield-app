@@ -537,6 +537,53 @@ final class TextSizeStore {
 
 // MARK: - Differentiate without color
 
+/// macOS's Reduce motion (Accessibility → Display). While it's on,
+/// things change in place: nothing slides, grows, collapses or
+/// reorders on screen. Hover fades — colour, not movement — stay.
+/// No setting of Yield's own, as with Differentiate without color.
+@Observable
+final class ReduceMotionStore {
+    static let shared = ReduceMotionStore()
+
+    private(set) var system: Bool
+    /// Set by tests.
+    private var forced: Bool?
+
+    var isOn: Bool { forced ?? system }
+
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    private init() {
+        system = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            let value = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if value != self.system { self.system = value }
+        }
+    }
+
+    /// Behave as if the setting were `value`; nil follows macOS again.
+    func force(_ value: Bool?) {
+        guard forced != value else { return }
+        forced = value
+    }
+}
+
+/// The one rule for animation under Reduce motion. Anything that moves
+/// — a slide, a drawer opening, a bar filling, a list reordering, the
+/// panel changing height — goes through `layout(_:)`, which gives no
+/// animation while Reduce motion is on, so the change simply happens.
+/// Hover fades don't: they change colour, not place.
+enum YieldMotion {
+    static func layout(_ animation: Animation) -> Animation? {
+        ReduceMotionStore.shared.isOn ? nil : animation
+    }
+}
+
 /// macOS's Differentiate without color (Accessibility → Display).
 /// While it's on, status gets a shape beside its colour — the marks
 /// and stripes in `StatusMark.swift`. No setting of Yield's own: the

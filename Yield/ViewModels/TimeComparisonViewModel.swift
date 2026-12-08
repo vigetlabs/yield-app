@@ -2206,7 +2206,7 @@ final class TimeComparisonViewModel {
         // bar fades if the panel happens to be open at the minute tick;
         // same-event re-evaluations stay transaction-free.
         if candidate?.id != activeMeetingPrompt?.id {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                 activeMeetingPrompt = candidate
             }
         }
@@ -2725,7 +2725,7 @@ final class TimeComparisonViewModel {
         let due = now.timeIntervalSince(source.eventEnd) >= threshold
 
         if due != (activePostMeetingReminder != nil) {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                 activePostMeetingReminder = due ? source : nil
             }
         }
@@ -2739,7 +2739,7 @@ final class TimeComparisonViewModel {
 
     private func clearPostMeetingReminder() {
         guard activePostMeetingReminder != nil else { return }
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
             activePostMeetingReminder = nil
         }
     }

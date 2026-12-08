@@ -102,7 +102,7 @@ struct WeekDayBarView: View {
                                        running: day.isToday && isCurrent && isAnyTracking)
                 if isCurrent {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                             viewModel.toggleDayFilter(day.id)
                         }
                     } label: {
@@ -160,7 +160,7 @@ struct WeekDayBarView: View {
 
             if isCurrent && viewModel.dayFilter != nil {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                         viewModel.clearDayFilter()
                     }
                 } label: {

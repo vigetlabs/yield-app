@@ -96,7 +96,7 @@ struct ProjectChartView: View {
                     // Keyed on isolation so Swift Charts animates the
                     // non-isolated segments collapsing rather than
                     // re-mounting the marks.
-                    .animation(.easeInOut(duration: 0.25), value: isolatedProjectId)
+                    .animation(YieldMotion.layout(.easeInOut(duration: 0.25)), value: isolatedProjectId)
 
                     ChartExportButton {
                         exportChartAsPNG(allPoints: all, series: series, days: days)
@@ -104,7 +104,7 @@ struct ProjectChartView: View {
                 }
 
                 WeeklyChartLegend(series: series, isolatedId: isolated) { id in
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                         isolatedProjectId = isolatedProjectId == id ? nil : id
                     }
                 }

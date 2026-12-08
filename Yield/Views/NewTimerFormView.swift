@@ -270,7 +270,7 @@ struct NewTimerFormView: View {
                         if pickerOpenedFromMainView {
                             onDismiss()
                         } else {
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                                 showCalendarPicker = false
                             }
                         }
@@ -630,7 +630,7 @@ struct NewTimerFormView: View {
             // this action, not a bare glyph.
             HeaderIconButton(systemImage: "calendar", help: "Pick from today's calendar events") {
                 pickerOpenedFromMainView = false
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     showCalendarPicker = true
                 }
             }
@@ -638,7 +638,7 @@ struct NewTimerFormView: View {
         } else {
             Button {
                 pickerOpenedFromMainView = false
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                     showCalendarPicker = true
                 }
             } label: {
@@ -683,7 +683,7 @@ struct NewTimerFormView: View {
 
         sourcedFromCalendarPicker = true
         sourcedCalendarEvent = event
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
             showCalendarPicker = false
         }
     }
@@ -716,7 +716,7 @@ struct NewTimerFormView: View {
             }
             sourcedFromCalendarPicker = true
             sourcedCalendarEvent = event
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.2))) {
                 showCalendarPicker = false
             }
         }
@@ -1027,7 +1027,7 @@ struct NewTimerFormView: View {
     /// those change.
     private func refreshDuplicateConfirm() {
         let existing = existingEntriesOnSelectedDate
-        withAnimation(.easeInOut(duration: 0.15)) {
+        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
             duplicateConfirmEntries = existing.isEmpty ? nil : existing
         }
     }
@@ -1377,7 +1377,7 @@ struct NewTimerFormView: View {
                     }
 
                     Button {
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withAnimation(YieldMotion.layout(.easeInOut(duration: 0.15))) {
                             duplicateConfirmEntries = nil
                         }
                     } label: {
