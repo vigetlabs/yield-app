@@ -3,6 +3,27 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.11.0</title>
+      <sparkle:version>75</sparkle:version>
+      <sparkle:shortVersionString>1.11.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>High contrast.</strong> Settings → Display → Contrast. <em>System</em> follows macOS's Increase contrast; <em>High</em> and <em>Standard</em> override it. High contrast darkens the text, strengthens borders and status colours, and makes type a step heavier, in the panel and the widgets.</li>
+          <li><strong>Text size.</strong> Settings → Display → Text size: <em>Default</em>, <em>Large</em> or <em>Larger</em>. Everything in the panel scales together, and the panel widens to fit. The menu bar and the widgets keep their size.</li>
+          <li><strong>Status without colour.</strong> With macOS's Differentiate without color on, status gets a shape as well as a colour. The widgets show a ✓, ! or + mark instead of a dot, an over-booked project gets a + mark, and the part of a bar that runs over is striped.</li>
+          <li><strong>VoiceOver.</strong> The panel reads properly now. Each project is one line (<em>4 hours 25 minutes logged of 18 hours booked, 13 hours 35 minutes left</em>), controls say what they do rather than their icon's name, client names are headings, and the actions you'd reach on hover are VoiceOver actions on the row.</li>
+          <li><strong>Reduce motion.</strong> With macOS's Reduce motion on, nothing slides, grows or reorders: drawers, panels, bars and the list simply change in place.</li>
+          <li><strong>A new icon.</strong> The leaf is lit from above, with bevelled pixels and more room for the stalk.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.11.0/Yield-1.11.0.zip"
+        sparkle:edSignature="ivM6GetLl6BRIIX/O8PcK2ELdxutI9JFZrMfNMFoxD/NFOOPoQA7Pdc9VDZNVWpW1OHqkUU9LQVuceLJBzk7AA=="
+        length="4869841"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.10.0</title>
       <sparkle:version>74</sparkle:version>
       <sparkle:shortVersionString>1.10.0</sparkle:shortVersionString>
