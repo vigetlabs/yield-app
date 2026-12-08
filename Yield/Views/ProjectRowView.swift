@@ -701,8 +701,11 @@ struct SegmentedProgressBarView: View {
                                                  topTrailingRadius: cell.overHours > 0 ? 0 : 2))
                         }
                         if cell.overHours > 0 {
+                            // Striped as well as red, so the hour the
+                            // budget broke shows without the colour.
                             Rectangle()
                                 .fill(YieldStatusColors.over)
+                                .overlay(OverHatch().stroke(YieldColors.background.opacity(0.6), lineWidth: 1))
                                 .frame(width: max(CGFloat(cell.overHours / target) * cellWidth * fillProgress, 0))
                                 .clipShape(.rect(bottomTrailingRadius: 2, topTrailingRadius: 2))
                         }

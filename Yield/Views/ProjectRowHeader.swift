@@ -71,10 +71,18 @@ enum ProjectRowHeader {
 
             if ctx.project.isForecasted {
                 let subtitle = subtitle(ctx)
-                Text(subtitle.text)
-                    .font(YieldFonts.rowSubtitle)
-                    .foregroundStyle(subtitle.color)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    // Over budget gets a shape as well as its red;
+                    // "left" is the normal state and stays plain.
+                    if subtitle.isOver {
+                        StatusMarkView(mark: .over, colour: subtitle.color, size: 9)
+                            .accessibilityHidden(true)
+                    }
+                    Text(subtitle.text)
+                        .font(YieldFonts.rowSubtitle)
+                        .foregroundStyle(subtitle.color)
+                        .lineLimit(1)
+                }
             } else {
                 unbookedTag
             }
@@ -132,24 +140,27 @@ enum ProjectRowHeader {
     /// The line under the name. Says what the row *is* when there's
     /// nothing to count down — the states that used to be a bare
     /// colored stripe.
-    private static func subtitle(_ ctx: ProjectRowHeaderContext) -> (text: String, color: Color) {
+    private static func subtitle(_ ctx: ProjectRowHeaderContext) -> (text: String, color: Color, isOver: Bool) {
         // Unbooked rows show `unbookedTag` instead and never reach here.
         guard ctx.project.isForecasted else {
-            return ("Unbooked", YieldColors.textSecondary)
+            return ("Unbooked", YieldColors.textSecondary, false)
         }
         switch ctx.project.harvestLinkState {
         case .prospective:
-            return ("Not linked to a Harvest project", YieldStatusColors.prospective)
+            return ("Not linked to a Harvest project", YieldStatusColors.prospective, false)
         case .unassigned:
-            return ("Not a member of the Harvest project", YieldStatusColors.warning)
+            return ("Not a member of the Harvest project", YieldStatusColors.warning, false)
         case .linked:
             // Over budget is a signal and keeps its color. On track is
             // the normal case on every booked row: System reads it in
             // secondary ink; Editorial keeps its green.
             let remaining = ctx.project.bookedHours - ctx.effectiveLoggedHours
             let onTrack = ThemeStore.shared.theme.usesKitStyle ? YieldColors.textSecondary : YieldColors.greenAccent
+            // Same rounding as the text, so the mark never sits beside
+            // "0:00 left".
+            let isOver = TimeComparisonViewModel.formatLeft(remaining).hasSuffix("over")
             return (TimeComparisonViewModel.formatLeft(remaining),
-                    remaining < 0 ? YieldStatusColors.over : onTrack)
+                    remaining < 0 ? YieldStatusColors.over : onTrack, isOver)
         }
     }
 

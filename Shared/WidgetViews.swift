@@ -47,7 +47,7 @@ struct TimerWidgetView: View {
                         .font(YieldFonts.titleSmall)
                         .foregroundStyle(YieldColors.textPrimary)
                         .lineLimit(1)
-                    DotLine(text: timed.shortDetail, colour: timed.statusColour)
+                    DotLine(text: timed.shortDetail, mark: timed.statusMark, colour: timed.statusColour)
                         .padding(.top, 3)
                 }
             } else {
@@ -117,7 +117,7 @@ struct WeekWidgetView: View {
                 if let timed {
                     TitleBlock(title: timed.projectName, subtitle: timed.subtitle)
                     Spacer(minLength: 6)
-                    StatusWord(word: timed.statusWord, colour: timed.statusColour)
+                    StatusWord(word: timed.statusWord, mark: timed.statusMark, colour: timed.statusColour)
                     Text(timed.shortDetail)
                         .font(YieldFonts.rowSubtitle)
                         .foregroundStyle(YieldColors.textSecondary)
@@ -157,7 +157,7 @@ struct WeekWidgetView: View {
                 if let timed {
                     RingDial(timed: timed, size: 72)
                     VStack(alignment: .leading, spacing: 3) {
-                        StatusWord(word: timed.statusWord, colour: timed.statusColour, large: true)
+                        StatusWord(word: timed.statusWord, mark: timed.statusMark, colour: timed.statusColour, large: true)
                         Text(timed.sentence)
                             .font(YieldFonts.rowSubtitle)
                             .foregroundStyle(YieldColors.textSecondary)
@@ -274,8 +274,11 @@ private struct TimedState {
         isPaused ? YieldColors.yellowAccent : tone.color
     }
 
-    /// The colour of the state's dot: the ring's.
+    /// The colour of the state's mark: the ring's.
     var statusColour: Color { accent }
+
+    /// The state's shape, so its colour isn't all that says it.
+    var statusMark: StatusMark { StatusMark(tone: tone, isPaused: isPaused) }
 
     /// "Acme · Development".
     var subtitle: String {
@@ -478,6 +481,8 @@ private struct WeekTitle: View {
 /// A state as a bold word, its colour in a dot after it: "On pace •".
 private struct StatusWord: View {
     let word: String
+    /// Nil with no timer: a plain neutral dot, as there's no state.
+    var mark: StatusMark? = nil
     let colour: Color
     var large = false
 
@@ -487,23 +492,28 @@ private struct StatusWord: View {
                 .font(large ? YieldFonts.titleMedium : YieldFonts.titleSmall)
                 .foregroundStyle(YieldColors.textPrimary)
                 .lineLimit(1)
-            Circle()
-                .fill(colour)
-                .frame(width: 6, height: 6)
+            // The word already says it; the mark is decoration to VoiceOver.
+            if let mark {
+                StatusMarkView(mark: mark, colour: colour, size: large ? 11 : 10)
+                    .accessibilityHidden(true)
+            } else {
+                Circle()
+                    .fill(colour)
+                    .frame(width: 6, height: 6)
+            }
         }
     }
 }
 
-/// A short line with the state's dot before it, for the small widget.
+/// A short line with the state's mark before it, for the small widget.
 private struct DotLine: View {
     let text: String
+    let mark: StatusMark
     let colour: Color
 
     var body: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(colour)
-                .frame(width: 6, height: 6)
+        HStack(spacing: 4) {
+            StatusMarkView(mark: mark, colour: colour, size: 9)
             Text(text)
                 .font(YieldFonts.rowSubtitle)
                 .foregroundStyle(YieldColors.textSecondary)
