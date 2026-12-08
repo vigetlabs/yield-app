@@ -88,15 +88,17 @@ struct SnapshotProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
-    /// Draw in the theme and contrast the app is using. The tokens
-    /// read `ThemeStore` and `ContrastStore`, which in this process
-    /// are the extension's own.
+    /// Draw in the theme and contrast the app is using, with status
+    /// shapes if it is. The tokens read `ThemeStore`, `ContrastStore`
+    /// and `DifferentiateWithoutColorStore`, which in this process are
+    /// the extension's own.
     private static func apply(_ snapshot: WidgetSnapshot?) -> WidgetSnapshot? {
         if let snapshot, let theme = YieldTheme(rawValue: snapshot.theme) {
             ThemeStore.shared.select(theme)
         }
         if let snapshot {
             ContrastStore.shared.force(snapshot.highContrast ?? false)
+            DifferentiateWithoutColorStore.shared.force(snapshot.differentiateWithoutColor ?? false)
         }
         return snapshot
     }

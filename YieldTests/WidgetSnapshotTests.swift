@@ -180,7 +180,15 @@ final class WidgetRenderTests: XCTestCase {
         let outDir = URL(fileURLWithPath: dir, isDirectory: true)
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         let original = ThemeStore.shared.theme
-        defer { ThemeStore.shared.select(original); NSApp.appearance = nil }
+        // YIELD_SNAPSHOT_DIFFERENTIATE=1: status shapes, as under
+        // Differentiate without color.
+        DifferentiateWithoutColorStore.shared.force(
+            ProcessInfo.processInfo.environment["YIELD_SNAPSHOT_DIFFERENTIATE"] == "1")
+        defer {
+            ThemeStore.shared.select(original)
+            DifferentiateWithoutColorStore.shared.force(nil)
+            NSApp.appearance = nil
+        }
 
         let now = Date()
         var running = WidgetSnapshot.placeholder

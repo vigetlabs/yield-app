@@ -534,3 +534,45 @@ final class TextSizeStore {
         UserDefaults.standard.set(size.rawValue, forKey: DefaultsKey.textSize)
     }
 }
+
+// MARK: - Differentiate without color
+
+/// macOS's Differentiate without color (Accessibility → Display).
+/// While it's on, status gets a shape beside its colour — the marks
+/// and stripes in `StatusMark.swift`. No setting of Yield's own: the
+/// person has already said what they need, once, for every app.
+///
+/// `@Observable`, like the theme and contrast stores, so flipping the
+/// macOS switch redraws every view that asked.
+@Observable
+final class DifferentiateWithoutColorStore {
+    static let shared = DifferentiateWithoutColorStore()
+
+    private(set) var system: Bool
+    /// Set in the widget extension, which draws what the app tells it
+    /// to, and by the snapshot renders.
+    private var forced: Bool?
+
+    var isOn: Bool { forced ?? system }
+
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    private init() {
+        system = NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            let value = NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor
+            if value != self.system { self.system = value }
+        }
+    }
+
+    /// Draw as if the setting were `value`; nil follows macOS again.
+    func force(_ value: Bool?) {
+        guard forced != value else { return }
+        forced = value
+    }
+}

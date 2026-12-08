@@ -72,9 +72,10 @@ enum ProjectRowHeader {
             if ctx.project.isForecasted {
                 let subtitle = subtitle(ctx)
                 HStack(spacing: 4) {
-                    // Over budget gets a shape as well as its red;
-                    // "left" is the normal state and stays plain.
-                    if subtitle.isOver {
+                    // Under Differentiate without color, over budget
+                    // gets a shape as well as its red; "left" is the
+                    // normal state and stays plain.
+                    if subtitle.isOver && DifferentiateWithoutColorStore.shared.isOn {
                         StatusMarkView(mark: .over, colour: subtitle.color, size: 9)
                             .accessibilityHidden(true)
                     }

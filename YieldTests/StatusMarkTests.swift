@@ -1,9 +1,37 @@
 import XCTest
 @testable import Yield
 
-/// Status marks: each state has its own shape, and the widgets' marks
-/// follow the same tone rule as their colours.
+/// Status marks: each state has its own shape, the widgets' marks
+/// follow the same tone rule as their colours, and they're drawn only
+/// under macOS's Differentiate without color.
 final class StatusMarkTests: XCTestCase {
+
+    override func tearDown() {
+        DifferentiateWithoutColorStore.shared.force(nil)
+        super.tearDown()
+    }
+
+    func test_storeFollowsMacOSUntilForced() {
+        let store = DifferentiateWithoutColorStore.shared
+        store.force(nil)
+        XCTAssertEqual(store.isOn, store.system)
+        store.force(!store.system)
+        XCTAssertEqual(store.isOn, !store.system)
+        store.force(nil)
+        XCTAssertEqual(store.isOn, store.system)
+    }
+
+    /// A snapshot written before the field existed still decodes, and
+    /// reads as "off" in the widget.
+    func test_olderSnapshotsDecodeWithoutTheField() throws {
+        var snapshot = WidgetSnapshot.placeholder
+        snapshot.differentiateWithoutColor = nil
+        let data = try JSONEncoder().encode(snapshot)
+        let json = String(decoding: data, as: UTF8.self)
+        XCTAssertFalse(json.contains("differentiateWithoutColor"))
+        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: data)
+        XCTAssertNil(decoded.differentiateWithoutColor)
+    }
 
     func test_marksFollowTheTone() {
         XCTAssertEqual(StatusMark(tone: .onPace, isPaused: false), .onPace)

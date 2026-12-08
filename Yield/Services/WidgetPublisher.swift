@@ -32,7 +32,8 @@ final class WidgetPublisher {
     private func observe() {
         let state = withObservationTracking {
             Self.state(of: viewModel, theme: ThemeStore.shared.theme,
-                       highContrast: ContrastStore.shared.isHigh)
+                       highContrast: ContrastStore.shared.isHigh,
+                       differentiateWithoutColor: DifferentiateWithoutColorStore.shared.isOn)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
@@ -51,15 +52,17 @@ final class WidgetPublisher {
     }
 
     private static func state(of viewModel: TimeComparisonViewModel, theme: YieldTheme,
-                              highContrast: Bool) -> State {
+                              highContrast: Bool, differentiateWithoutColor: Bool) -> State {
         guard viewModel.isConfigured else { return .signedOut }
         guard viewModel.lastUpdated != nil else { return .loading }
-        return .ready(snapshot(of: viewModel, theme: theme, highContrast: highContrast))
+        return .ready(snapshot(of: viewModel, theme: theme, highContrast: highContrast,
+                               differentiateWithoutColor: differentiateWithoutColor))
     }
 
     /// Internal for tests.
     static func snapshot(of viewModel: TimeComparisonViewModel, theme: YieldTheme,
-                         highContrast: Bool = false) -> WidgetSnapshot {
+                         highContrast: Bool = false,
+                         differentiateWithoutColor: Bool = false) -> WidgetSnapshot {
         // Every figure to the second: sums of Harvest's hours otherwise
         // differ in the last binary place between refreshes, and each
         // difference would spend a widget reload.
@@ -163,6 +166,7 @@ final class WidgetPublisher {
         return WidgetSnapshot(
             theme: theme.rawValue,
             highContrast: highContrast,
+            differentiateWithoutColor: differentiateWithoutColor,
             todayOtherEntries: s(viewModel.totalTodayLogged - running),
             weekOtherEntries: s(viewModel.totalLogged + viewModel.totalUnbookedLogged - running),
             weekBudget: max(viewModel.totalBooked, viewModel.weeklyHoursTarget),

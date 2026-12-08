@@ -481,7 +481,8 @@ private struct WeekTitle: View {
 /// A state as a bold word, its colour in a dot after it: "On pace •".
 private struct StatusWord: View {
     let word: String
-    /// Nil with no timer: a plain neutral dot, as there's no state.
+    /// Drawn under Differentiate without color; a dot otherwise. Nil
+    /// with no timer: always a plain neutral dot, as there's no state.
     var mark: StatusMark? = nil
     let colour: Color
     var large = false
@@ -493,7 +494,7 @@ private struct StatusWord: View {
                 .foregroundStyle(YieldColors.textPrimary)
                 .lineLimit(1)
             // The word already says it; the mark is decoration to VoiceOver.
-            if let mark {
+            if let mark, DifferentiateWithoutColorStore.shared.isOn {
                 StatusMarkView(mark: mark, colour: colour, size: large ? 11 : 10)
                     .accessibilityHidden(true)
             } else {
@@ -505,15 +506,22 @@ private struct StatusWord: View {
     }
 }
 
-/// A short line with the state's mark before it, for the small widget.
+/// A short line with the state's dot before it, for the small widget —
+/// its mark under Differentiate without color.
 private struct DotLine: View {
     let text: String
     let mark: StatusMark
     let colour: Color
 
     var body: some View {
-        HStack(spacing: 4) {
-            StatusMarkView(mark: mark, colour: colour, size: 9)
+        HStack(spacing: DifferentiateWithoutColorStore.shared.isOn ? 4 : 5) {
+            if DifferentiateWithoutColorStore.shared.isOn {
+                StatusMarkView(mark: mark, colour: colour, size: 9)
+            } else {
+                Circle()
+                    .fill(colour)
+                    .frame(width: 6, height: 6)
+            }
             Text(text)
                 .font(YieldFonts.rowSubtitle)
                 .foregroundStyle(YieldColors.textSecondary)

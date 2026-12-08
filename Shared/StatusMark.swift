@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// A status's shape, drawn beside its colour, so colour is never the
-/// only thing saying it (WCAG 1.4.1). Red-green colour blindness is
-/// common, and green / amber / red is exactly the trio it confuses.
+/// A status's shape, drawn beside its colour while macOS's
+/// Differentiate without color is on (`DifferentiateWithoutColorStore`),
+/// so colour isn't the only thing saying it. Red-green colour
+/// blindness is common, and green / amber / red is exactly the trio it
+/// confuses. With the setting off, the widgets keep their plain dots
+/// and the panel draws no marks or stripes.
 ///
 /// One vocabulary everywhere, each a different silhouette so the
 /// shape alone tells them apart at caption size:
@@ -14,8 +17,7 @@ import SwiftUI
 ///
 /// The panel shows only `.over` (beside "2:00 over"): on pace is every
 /// booked row's normal state, and a tick on each would be noise. The
-/// widgets, which carry the state as a single dot-sized mark, show all
-/// of them.
+/// widgets, whose dot is the state, swap it for each state's mark.
 enum StatusMark: Equatable {
     case onPace
     case nearLimit
@@ -71,6 +73,7 @@ struct StatusMarkView: View {
 
 /// Diagonal stripes, for the part of a bar that's over budget: a
 /// texture that holds when the red beneath it doesn't read as red.
+/// Drawn only under Differentiate without color.
 struct OverHatch: Shape {
     var spacing: CGFloat = 3.5
 

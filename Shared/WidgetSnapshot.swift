@@ -80,6 +80,10 @@ struct WidgetSnapshot: Codable, Equatable {
     /// and macOS's already resolved, so the widgets just follow.
     /// Optional so a snapshot written before it existed still decodes.
     var highContrast: Bool? = nil
+    /// macOS's Differentiate without color, as the app read it: the
+    /// widgets swap their status dots for shapes while it's on.
+    /// Optional for the same reason as `highContrast`.
+    var differentiateWithoutColor: Bool? = nil
     /// Today's hours, not counting the running entry.
     var todayOtherEntries: Double
     /// This week's hours, not counting the running entry.
