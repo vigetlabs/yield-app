@@ -44,3 +44,27 @@ extension Double {
         return minutes < 0 ? "\(magnitude) over" : "\(magnitude) left"
     }
 }
+
+extension Double {
+    /// A duration as VoiceOver should say it: "4 hours 25 minutes",
+    /// "45 minutes", "no time". "4:25" on screen is read as a clock
+    /// time — "four twenty-five" — which is the wrong thing to hear
+    /// beside a booking. Unsigned; the words around it carry the sign.
+    var spokenDuration: String {
+        let (h, m) = Swift.abs(self).roundedHM
+        func unit(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
+        switch (h, m) {
+        case (0, 0): return "no time"
+        case (0, _): return unit(m, "minute", "minutes")
+        case (_, 0): return unit(h, "hour", "hours")
+        default:     return unit(h, "hour", "hours") + " " + unit(m, "minute", "minutes")
+        }
+    }
+
+    /// "4 hours 25 minutes left" / "1 hour 30 minutes over", spoken
+    /// counterpart of `formattedLeft`, with the same rounding.
+    var spokenLeft: String {
+        let minutes = Int((self * 60).rounded())
+        return "\(spokenDuration) \(minutes < 0 ? "over" : "left")"
+    }
+}

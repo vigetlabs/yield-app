@@ -40,5 +40,9 @@ struct ClientSectionHeader: View {
                     .fill(YieldColors.border)
                     .frame(height: 1)
             }
+            // The client as written, not shouted in capitals, and a
+            // heading, so VoiceOver's rotor can jump between clients.
+            .accessibilityLabel(client)
+            .accessibilityAddTraits(.isHeader)
     }
 }

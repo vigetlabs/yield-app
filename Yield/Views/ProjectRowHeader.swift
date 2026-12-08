@@ -165,6 +165,40 @@ enum ProjectRowHeader {
         }
     }
 
+    // MARK: - VoiceOver
+
+    /// The whole header as one sentence, for VoiceOver: name, whether
+    /// the clock is on it, what's logged against what's booked, and
+    /// what's left — what the eye takes from the two columns at once.
+    /// "Development Extension, project 03. Timer running. 4 hours 25
+    /// minutes logged of 18 hours booked, 13 hours 35 minutes left."
+    static func accessibilityLabel(_ ctx: ProjectRowHeaderContext) -> String {
+        let project = ctx.project
+        var name = project.projectName
+        if let code = project.projectCode, !code.isEmpty { name += ", project \(code)" }
+        var parts = [name]
+        if project.isTracking { parts.append("Timer running") }
+
+        let logged = ctx.effectiveLoggedHours
+        if let day = ctx.dayFilteredHours {
+            parts.append("\(day.spokenDuration) on the selected day, \(logged.spokenDuration) this week")
+        } else if !project.isForecasted {
+            parts.append("Unbooked, \(logged.spokenDuration) logged")
+        } else {
+            switch project.harvestLinkState {
+            case .prospective:
+                parts.append("\(project.bookedHours.spokenDuration) booked. Not linked to a Harvest project")
+            case .unassigned:
+                parts.append("\(logged.spokenDuration) logged of \(project.bookedHours.spokenDuration) booked. "
+                             + "Not a member of the Harvest project")
+            case .linked:
+                parts.append("\(logged.spokenDuration) logged of \(project.bookedHours.spokenDuration) booked, "
+                             + (project.bookedHours - logged).spokenLeft)
+            }
+        }
+        return parts.joined(separator: ". ")
+    }
+
     /// Headline figure: logged hours large, booked as the denominator.
     /// Under a day filter the figure is the day and the denominator the
     /// week so far.

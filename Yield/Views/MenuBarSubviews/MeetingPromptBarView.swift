@@ -53,6 +53,8 @@ struct MeetingPromptBarView: View {
                                 .lineLimit(1)
                         }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Meeting: \(event.summary). \(spokenStatus(now: now))")
 
                     Spacer(minLength: 8)
 
@@ -63,6 +65,7 @@ struct MeetingPromptBarView: View {
                     }
                     .meetingBarButtonStyle()
                     .disabledWhenHarvestDown(viewModel.isHarvestDown)
+                    .accessibilityLabel(spokenStartLabel(now: now))
 
                     // Per-event dismiss — quiet for the rest of the day.
                     Button {
@@ -78,6 +81,8 @@ struct MeetingPromptBarView: View {
                     }
                     .buttonStyle(.plain)
                     .help("Dismiss")
+                    .accessibilityLabel("Dismiss meeting prompt")
+                    .accessibilityHint("Hides it for the rest of the day")
                 }
 
                 // The permanent escape hatch, styled as a quiet link so
@@ -122,6 +127,27 @@ struct MeetingPromptBarView: View {
         let minutes = Int((delta / 60).rounded())
         if minutes < 1 { return "\(range) · starting now" }
         return "\(range) · started \(minutes)m ago"
+    }
+
+    /// `statusLine` for VoiceOver: "9:00am to 9:30am. Started 6
+    /// minutes ago" — "6m" alone is read as metres.
+    private func spokenStatus(now: Date) -> String {
+        let range = "\(Self.timeFormatter.string(from: event.start)) to \(Self.timeFormatter.string(from: event.end))"
+        let delta = now.timeIntervalSince(event.start)
+        if delta < -30 {
+            let minutes = max(1, Int((-delta / 60).rounded()))
+            return "\(range). Starts in \((Double(minutes) / 60).spokenDuration)"
+        }
+        let minutes = Int((delta / 60).rounded())
+        if minutes < 1 { return "\(range). Starting now" }
+        return "\(range). Started \((Double(minutes) / 60).spokenDuration) ago"
+    }
+
+    /// `startLabel` for VoiceOver, with the amount as a duration.
+    private func spokenStartLabel(now: Date) -> String {
+        if viewModel.meetingPromptJoinsRunningTimer { return "Add to Timer" }
+        guard let hours = viewModel.meetingPromptMoveHours(now: now) else { return "Start Timer" }
+        return "Start timer and move \(hours.spokenDuration)"
     }
 
     /// The primary action's label carries the move offer when there's

@@ -99,6 +99,9 @@ struct ProjectRowView: View {
             // The right-click menu attaches to the Button (not the
             // label inside it) so right-clicks reach it reliably; the
             // plain-view branch gets the same menu directly.
+            // VoiceOver reads the header as one sentence (see
+            // `ProjectRowHeader.accessibilityLabel`) and offers the
+            // hover-only quick actions as its actions.
             if hasEntries {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -109,9 +112,14 @@ struct ProjectRowView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu { rowContextMenu }
+                .modifier(rowAccessibility)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                .accessibilityHint(isExpanded ? "Hides this week's entries" : "Shows this week's entries")
             } else {
                 header
                     .contextMenu { rowContextMenu }
+                    .accessibilityElement(children: .ignore)
+                    .modifier(rowAccessibility)
             }
 
             // Accordion drawer: day-by-day breakdown bar at the top, then the
@@ -209,6 +217,9 @@ struct ProjectRowView: View {
     /// the drawer's side.
     private func drawerChrome<Content: View>(_ content: Content) -> some View {
         content
+            // Closed, the drawer is clipped to nothing on screen but
+            // still in the tree; VoiceOver mustn't find it there.
+            .modifier(AccessibilityHiddenWhen(hidden: !isExpanded))
             // The day bar and the entries each pad themselves by 8
             // horizontally (the entries' hover highlight needs the
             // room); these bring them to the project name's margin
@@ -312,6 +323,8 @@ struct ProjectRowView: View {
                 // actually revealed — keeps the progress bar flush to
                 // the panel edge when the zone is collapsed.
                 .padding(.leading, rightZoneWidth > 0 ? 8 : 0)
+                // Hover-only; VoiceOver gets these as the row's actions.
+                .accessibilityHidden(true)
             }
         }
         // Expand the hit area to the full row height so the
@@ -451,6 +464,29 @@ struct ProjectRowView: View {
             }
             .disabled(isHarvestDown)
         }
+    }
+
+    /// The header's label, notes and actions for VoiceOver: the quick
+    /// actions only appear under the pointer, so they're offered as
+    /// accessibility actions too — same items, same gating as
+    /// `quickActionsBar` and `rowContextMenu`. Forecast notes, which
+    /// otherwise live in a hover popover, are extra content.
+    private var rowAccessibility: RowAccessibility {
+        var actions: [(String, () -> Void)] = []
+        if hasOverflowActions, !isHarvestDown, let projectId = project.harvestProjectId {
+            if !project.isTracking, let entryId = project.todayEntryId {
+                actions.append(("Resume Timer", { onResumeToday?(entryId) }))
+            }
+            if let taskId = quickStartTaskId(for: projectId) {
+                actions.append(("Quick Start", { onQuickStartFavorite?(projectId, taskId) }))
+            }
+            actions.append(("Add Time", { onStartTimerForProject?() }))
+        }
+        return RowAccessibility(
+            label: ProjectRowHeader.accessibilityLabel(headerContext),
+            notes: project.forecastNotes,
+            actions: actions
+        )
     }
 
     @ViewBuilder
@@ -615,6 +651,18 @@ struct SegmentedProgressBarView: View {
         let isToday: Bool
     }
 
+    /// "Monday, no time. Tuesday, 1 hour 55 minutes, 1 hour over…"
+    private var accessibilitySummary: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE"
+        return cells.map { cell in
+            let day = DateHelpers.dateFormatter.date(from: cell.id).map { formatter.string(from: $0) } ?? cell.label
+            var text = "\(day), \(cell.actualHours.spokenDuration)"
+            if cell.overHours > 0 { text += ", \(cell.overHours.spokenDuration) over booking" }
+            return text
+        }.joined(separator: ". ")
+    }
+
     /// The grid's cells in calendar order. Cumulative budget tracking
     /// uses the *shown* (capped) hours so the drawn green/red matches
     /// what's on screen. Today's hours come from `todayEffectiveHours`
@@ -663,6 +711,11 @@ struct SegmentedProgressBarView: View {
             grid(totalWidth: geo.size.width)
         }
         .frame(height: 8)
+        // One element for VoiceOver: the cells are only colour and
+        // a tooltip each.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Time by day")
+        .accessibilityValue(accessibilitySummary)
         .onChange(of: isDrawerExpanded) { _, expanded in
             if expanded {
                 withAnimation(.easeOut(duration: 0.6).delay(0.1)) {
@@ -873,6 +926,11 @@ struct TaskEntryRowView: View {
                 guard !isHarvestDown, !isReadOnly, !entry.isLocked else { return }
                 onEditEntry?()
             }
+            // One element for VoiceOver, with the context menu's items
+            // as its actions (the hover controls aren't reachable).
+            .accessibilityElement(children: .ignore)
+            .modifier(RowAccessibility(label: accessibilityLabel(isToday: isToday, date: parsedDate),
+                                       actions: accessibilityActions(isToday: isToday)))
 
             // Play/stop button (only for today's entries, hidden when
             // read-only or submitted)
@@ -912,9 +970,12 @@ struct TaskEntryRowView: View {
                         isActionZoneHovered = hovering
                     }
                 }
+                // Hover-only; VoiceOver gets Move Time as the entry's action.
+                .accessibilityHidden(true)
 
                 Button(action: { onToggleTimer?() }) {
                     // System: outlined glyphs, matching the banner's controls.
+                    // (VoiceOver: labelled below — the glyph's own name is "Play".)
                     Image(systemName: ThemeStore.shared.theme.usesKitStyle
                         ? (entry.isRunning ? "stop" : "play")
                         : (entry.isRunning ? "stop.fill" : "play.fill"))
@@ -935,6 +996,7 @@ struct TaskEntryRowView: View {
                     size: Self.controlSize
                 ))
                 .disabledWhenHarvestDown(isHarvestDown)
+                .accessibilityLabel(entry.isRunning ? "Stop \(entry.taskName) timer" : "Start \(entry.taskName) timer")
                 .padding(.leading, 8)
             } else if isToday && !isReadOnly {
                 // Submitted today: nothing to restart or move. Keeps
@@ -995,6 +1057,8 @@ struct TaskEntryRowView: View {
                         isActionZoneHovered = hovering
                     }
                 }
+                // Hover-only; VoiceOver gets Continue today as the entry's action.
+                .accessibilityHidden(true)
             }
         }
         // The entries' hover highlight: a rounded wash inside the band.
@@ -1055,11 +1119,78 @@ struct TaskEntryRowView: View {
         return f
     }()
 
+    private static let spokenDayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE"
+        return f
+    }()
+
+    /// "FED, Homepage hero + nav. 1 hour 10 minutes, running now."
+    private func accessibilityLabel(isToday: Bool, date: Date?) -> String {
+        var parts = [entry.taskName]
+        if hasNotes, let notes = entry.notes { parts[0] += ", \(notes)" }
+        let when = entry.isRunning ? "running now"
+            : isToday ? "today"
+            : date.map { Self.spokenDayFormatter.string(from: $0) } ?? entry.date
+        parts.append("\(entry.hours.spokenDuration), \(when)")
+        if entry.isLocked { parts.append("Submitted in Harvest") }
+        return parts.joined(separator: ". ")
+    }
+
+    /// The context menu's items, same gating.
+    private func accessibilityActions(isToday: Bool) -> [(String, () -> Void)] {
+        guard !isReadOnly, !isHarvestDown else { return [] }
+        var actions: [(String, () -> Void)] = []
+        if !isToday { actions.append(("Continue today", { onCopyToToday?() })) }
+        if !entry.isLocked {
+            actions.append(("Edit Timer", { onEditEntry?() }))
+            if isToday { actions.append(("Move Time", { onMoveTime?() })) }
+            actions.append(("Delete Timer", { onDeleteEntry?() }))
+        }
+        return actions
+    }
+
     /// Pre-parsed-date variant. Returns the raw `entry.date` string
     /// when the parse failed (matches the old fallback shape).
     private func formatDayLabel(for date: Date?) -> String {
         guard let date else { return entry.date }
         if Calendar.current.isDateInToday(date) { return "Today" }
         return Self.dayFormatter.string(from: date)
+    }
+}
+
+// MARK: - VoiceOver
+
+/// A row's label, extra content and named actions, applied in one go.
+struct RowAccessibility: ViewModifier {
+    let label: String
+    var notes: String? = nil
+    let actions: [(String, () -> Void)]
+
+    func body(content: Content) -> some View {
+        var view = AnyView(content.accessibilityLabel(label))
+        if let notes, !notes.isEmpty {
+            view = AnyView(view.accessibilityCustomContent(Text("Forecast notes"), Text(notes)))
+        }
+        for (name, action) in actions {
+            view = AnyView(view.accessibilityAction(named: name, action))
+        }
+        return view
+    }
+}
+
+/// Hides content from VoiceOver while `hidden`, and otherwise leaves it
+/// alone. Not `.accessibilityHidden(hidden)`: `.accessibilityHidden(false)`
+/// isn't a no-op — it un-hides everything inside, hover controls SwiftUI
+/// would otherwise leave out included.
+struct AccessibilityHiddenWhen: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.accessibilityHidden(true, isEnabled: hidden)
+        } else {
+            content.accessibilityHidden(hidden)
+        }
     }
 }

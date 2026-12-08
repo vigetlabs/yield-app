@@ -253,6 +253,20 @@ struct TimerBannerView: View {
                 heroSubtitle
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // One stop for what's being timed, carrying the reveal
+            // zone's actions: the zone opens on hover, which VoiceOver
+            // never does, so it's hidden and its actions live here.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(heroAccessibilityLabel)
+            .accessibilityAction(named: "Edit Timer") {
+                if !viewModel.isHarvestDown, let entry = currentEntry { onEditEntry?(entry) }
+            }
+            .accessibilityAction(named: "Move Time") {
+                if !viewModel.isHarvestDown, currentEntry != nil { viewModel.startTimerMove() }
+            }
+            .accessibilityAction(named: "Delete Timer") {
+                if !viewModel.isHarvestDown, let entry = currentEntry { onDeleteEntry?(entry) }
+            }
 
             timerDisplay(totalSeconds: totalSeconds, font: YieldFonts.heroFigure)
                 .fixedSize()
@@ -260,6 +274,7 @@ struct TimerBannerView: View {
                 .padding(.leading, 12)
 
             actionRevealZone
+                .accessibilityHidden(true)
 
             HStack(spacing: 8) {
                 Button {
@@ -279,6 +294,7 @@ struct TimerBannerView: View {
                     foregroundColor: accentColor, size: Self.controlSize
                 ))
                 .disabledWhenHarvestDown(viewModel.isHarvestDown)
+                .accessibilityLabel(isActive ? "Pause timer" : "Resume timer")
 
                 Button {
                     Task { await viewModel.stopBannerTimer() }
@@ -292,6 +308,7 @@ struct TimerBannerView: View {
                     destructiveOnHover: true, size: Self.controlSize
                 ))
                 .disabledWhenHarvestDown(viewModel.isHarvestDown)
+                .accessibilityLabel("Stop timer")
             }
             .padding(.leading, 12)
         }
@@ -324,6 +341,10 @@ struct TimerBannerView: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(viewModel.totalTodayLogged > 0
+                ? "No timer running. \(viewModel.totalTodayLogged.spokenDuration) logged today"
+                : "No timer running. Nothing logged today")
 
             Text("0:00")
                 .font(YieldFonts.heroFigure)
@@ -331,6 +352,7 @@ struct TimerBannerView: View {
                 .foregroundStyle(YieldStatusColors.unbooked)
                 .fixedSize()
                 .padding(.leading, 12)
+                .accessibilityHidden(true)
 
             Button {
                 onStartTimer?()
@@ -342,6 +364,7 @@ struct TimerBannerView: View {
                 foregroundColor: YieldColors.controlAccent, size: Self.controlSize
             ))
             .help("Start a timer")
+            .accessibilityLabel("Start a timer")
             .disabledWhenHarvestDown(viewModel.isHarvestDown)
             .padding(.leading, 12)
         }
@@ -371,6 +394,23 @@ struct TimerBannerView: View {
 
     private static func glyph(_ name: String) -> String {
         ThemeStore.shared.theme.usesKitStyle ? name : name + ".fill"
+    }
+
+    /// "Timer running: Website Redesign, project 04. FED, Homepage hero."
+    private var heroAccessibilityLabel: String {
+        let code = viewModel.trackingProject?.projectCode ?? viewModel.pausedState?.projectCode
+        let bare = viewModel.trackingProject?.projectName ?? viewModel.pausedState?.projectName ?? ""
+        var title = "\(isActive ? "Timer running" : "Timer paused"): \(bare)"
+        if let code, !code.isEmpty { title += ", project \(code)" }
+        var detail = taskName
+        if let notes = entryNotes ?? viewModel.calendarSourceForCurrentTimer?.eventTitle {
+            detail += ", \(notes)"
+        }
+        if let source = viewModel.calendarSourceForCurrentTimer {
+            let end = Self.eventTimeFormatter.string(from: source.eventEnd)
+            detail += Date() >= source.eventEnd ? ". Meeting ended \(end)" : ". Meeting until \(end)"
+        }
+        return "\(title). \(detail)"
     }
 
     /// Project name with its Forecast code in secondary ink — the same
@@ -533,6 +573,10 @@ struct TimerBannerView: View {
         .font(font)
         .foregroundStyle(accentColor)
         .monospacedDigit()
+        // Read as a length of time: "1:10" on its own is spoken as a
+        // time of day, and the blinking colon as a separate element.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\((Double(totalMinutes) / 60).spokenDuration) \(isActive ? "elapsed" : "logged, paused")")
         // Only spin a per-second blink loop when we actually need one
         // (timer set + running). The banner is rendered even when no
         // timer is set so its height can be measured for the

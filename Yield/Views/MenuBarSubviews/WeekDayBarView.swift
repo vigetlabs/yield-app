@@ -98,6 +98,8 @@ struct WeekDayBarView: View {
                 // Past/future weeks render the cell as a static label
                 // (no Button) so `.disabled` doesn't dim it. Only the
                 // current week is interactive.
+                let spoken = spokenDay(day, hours: displayHours, logged: barsShowLogged,
+                                       running: day.isToday && isCurrent && isAnyTracking)
                 if isCurrent {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) {
@@ -108,8 +110,13 @@ struct WeekDayBarView: View {
                     }
                     .buttonStyle(.plain)
                     .help(bookedHelp(day.bookedHours, then: isFiltered ? "Show all projects" : "Show only \(day.dayLabel)"))
+                    .accessibilityLabel(spoken)
+                    .accessibilityHint(isFiltered ? "Shows every day's projects" : "Shows only this day's projects")
+                    .accessibilityAddTraits(isFiltered ? .isSelected : [])
                 } else {
                     cell.help(bookedHelp(day.bookedHours))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(spoken)
                 }
             }
 
@@ -148,6 +155,8 @@ struct WeekDayBarView: View {
             .help(viewModel.displayedWeekBookedHours.map {
                 "\(formatDayHours($0)) booked of \(formatDayHours(viewModel.weeklyHoursTarget))"
             } ?? "")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenWeek(weekTotal))
 
             if isCurrent && viewModel.dayFilter != nil {
                 Button {
@@ -159,6 +168,8 @@ struct WeekDayBarView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Show all projects")
+                .accessibilityLabel(spokenWeek(weekTotal))
+                .accessibilityHint("Shows every day's projects")
             } else {
                 totalCell
             }
@@ -166,6 +177,40 @@ struct WeekDayBarView: View {
     }
 
     private func formatDayHours(_ hours: Double) -> String { hours.formattedColon }
+
+    // MARK: - VoiceOver
+
+    private static let spokenDayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE"
+        return f
+    }()
+
+    /// "Tuesday, today. 1 hour 55 minutes logged, timer running. 8 hours
+    /// booked. Submitted in Harvest." In a future week the figure is
+    /// what's scheduled, as on screen.
+    private func spokenDay(_ day: TimeComparisonViewModel.DayHours, hours: Double, logged: Bool, running: Bool) -> String {
+        var name = DateHelpers.dateFormatter.date(from: day.id).map { Self.spokenDayFormatter.string(from: $0) } ?? day.dayLabel
+        if day.isToday { name += ", today" }
+        var parts = [name]
+        var figure = hours <= 0
+            ? (logged ? "Nothing logged" : "Nothing scheduled")
+            : "\(hours.spokenDuration) \(logged ? "logged" : "scheduled")"
+        if running { figure += ", timer running" }
+        parts.append(figure)
+        if day.bookedHours > 0 { parts.append("\(day.bookedHours.spokenDuration) booked") }
+        if day.isLocked { parts.append("Submitted in Harvest") }
+        return parts.joined(separator: ". ")
+    }
+
+    /// "Week. 16 hours 5 minutes of 40 hours."
+    private func spokenWeek(_ weekTotal: Double) -> String {
+        var text = "Week. \(weekTotal.spokenDuration) of \(viewModel.weeklyHoursTarget.spokenDuration)"
+        if let booked = viewModel.displayedWeekBookedHours, booked > 0 {
+            text += ". \(booked.spokenDuration) booked"
+        }
+        return text
+    }
 
     /// A day cell's tooltip: its bookings, then what clicking does.
     private func bookedHelp(_ booked: Double, then action: String? = nil) -> String {

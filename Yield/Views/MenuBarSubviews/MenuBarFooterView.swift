@@ -23,6 +23,7 @@ struct MenuBarFooterView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Report a bug")
+                .accessibilityLabel("Report a bug")
             }
 
             Spacer()
@@ -33,7 +34,10 @@ struct MenuBarFooterView: View {
                 Menu {
                     menuItems
                 } label: {
-                    Image(systemName: "gearshape")
+                    // A Label, icon only: a Menu reads its label's title,
+                    // and ignores an accessibility label set on it.
+                    Label("Settings and Quit", systemImage: "gearshape")
+                        .labelStyle(.iconOnly)
                         .font(YieldFonts.system(size: 12, weight: .semibold))
                         .foregroundStyle(YieldColors.controlAccent)
                         .frame(width: YieldDimensions.headerIconWidth, height: YieldDimensions.buttonHeight)
@@ -50,12 +54,14 @@ struct MenuBarFooterView: View {
                 Menu {
                     menuItems
                 } label: {
-                    Image(systemName: "gearshape")
+                    Label("Settings and Quit", systemImage: "gearshape")
+                        .labelStyle(.iconOnly)
                         .font(YieldFonts.system(size: 12))
                         .foregroundStyle(YieldColors.textSecondary)
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
+                .help("Settings, Quit")
             }
         }
         .padding(.leading, MenuBarHeaderView.leadingInset)

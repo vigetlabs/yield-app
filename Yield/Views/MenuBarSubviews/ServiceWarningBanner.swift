@@ -8,6 +8,7 @@ struct ServiceWarningBanner: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(YieldFonts.system(size: 11))
                 .foregroundStyle(YieldColors.yellowAccent)
+                .accessibilityLabel("Warning")
 
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(viewModel.serviceErrors) { error in

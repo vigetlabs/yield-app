@@ -214,6 +214,7 @@ struct MenuBarHeaderView: View {
                     }
                     .buttonStyle(.plain)
                     .help(tabHelp(tab))
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: YieldRadius.pill))
@@ -256,6 +257,7 @@ struct MenuBarHeaderView: View {
                 }
                 .buttonStyle(.plain)
                 .help(tabHelp(tab))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(3)
@@ -322,6 +324,7 @@ struct MenuBarHeaderView: View {
         }
         .buttonStyle(.greenOutlined)
         .disabledWhenHarvestDown(viewModel.isHarvestDown)
+        .accessibilityLabel("New timer")
     }
 }
 
@@ -364,6 +367,10 @@ struct HeaderIconButton: View {
         }
         .buttonStyle(.plain)
         .help(help)
+        // The tooltip says what it does; VoiceOver would otherwise read
+        // the symbol's own name ("Xy Axis With A Trend Line").
+        .accessibilityLabel(help)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.1)) { isHovered = hovering }
         }

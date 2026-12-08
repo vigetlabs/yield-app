@@ -51,6 +51,8 @@ struct PostMeetingReminderBarView: View {
                             .lineLimit(1)
                     }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Meeting: \(reminder.eventTitle). \(spokenStatus(now: now))")
 
                 Spacer(minLength: 8)
 
@@ -61,6 +63,7 @@ struct PostMeetingReminderBarView: View {
                 }
                 .meetingBarButtonStyle()
                 .disabledWhenHarvestDown(viewModel.isHarvestDown)
+                .accessibilityLabel("Move \(overage(now: now).spokenDuration)")
 
                 // Per-event dismiss — the timer keeps running; the
                 // reminder just stops asking.
@@ -77,6 +80,7 @@ struct PostMeetingReminderBarView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Dismiss")
+                .accessibilityLabel("Dismiss meeting reminder")
             }
             .padding(.leading, 16 + 3)
             .padding(.trailing, 16)
@@ -101,9 +105,20 @@ struct PostMeetingReminderBarView: View {
         return "Ended \(ended) · timer running \(minutes)m over"
     }
 
+    /// "Ended 3:30pm. Timer running 12 minutes over" — "12m" alone is
+    /// read as metres.
+    private func spokenStatus(now: Date) -> String {
+        let ended = Self.timeFormatter.string(from: reminder.eventEnd)
+        let minutes = max(1, Int((now.timeIntervalSince(reminder.eventEnd) / 60).rounded()))
+        return "Ended \(ended). Timer running \((Double(minutes) / 60).spokenDuration) over"
+    }
+
+    private func overage(now: Date) -> Double {
+        max(0, now.timeIntervalSince(reminder.eventEnd) / 3600)
+    }
+
     /// "Move 0:12" — the overage ready to relocate.
     private func moveLabel(now: Date) -> String {
-        let overage = max(0, now.timeIntervalSince(reminder.eventEnd) / 3600)
-        return "Move \(overage.formattedColon)"
+        "Move \(overage(now: now).formattedColon)"
     }
 }
