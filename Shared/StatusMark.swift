@@ -73,9 +73,9 @@ struct StatusMarkView: View {
 
 /// Diagonal stripes, for the part of a bar that's over budget: a
 /// texture that holds when the red beneath it doesn't read as red.
-/// Drawn only under Differentiate without color.
+/// Drawn only under Differentiate without color, through `OverStripes`.
 struct OverHatch: Shape {
-    var spacing: CGFloat = 3.5
+    var spacing: CGFloat = 5
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -86,5 +86,22 @@ struct OverHatch: Shape {
             x += spacing
         }
         return path
+    }
+}
+
+/// The over-budget fill under Differentiate without color: solid red
+/// stripes with open gaps. The caller draws nothing red beneath, so
+/// the gaps show the surface the bar sits on — the panel, an open
+/// row's tint, a day cell's empty slot — and stripe and gap are as far
+/// apart as the red is from that surface, rather than two shades of
+/// one hue.
+///
+/// 5pt apart along the bar is 3.5pt across the 45° stripes: a 1.5pt
+/// stripe and a 2pt gap, open enough to read on a 4pt bar.
+struct OverStripes: View {
+    var body: some View {
+        OverHatch()
+            .stroke(YieldStatusColors.over, lineWidth: 1.5)
+            .clipped()
     }
 }

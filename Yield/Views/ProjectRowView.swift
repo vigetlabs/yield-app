@@ -522,15 +522,16 @@ struct ProgressBarView: View {
     var body: some View {
         ZStack(alignment: .leading) {
             // Background: overage color when over, default otherwise.
-            // Under Differentiate without color the overage is striped
-            // in the solid red too — the fill covers the stripes, so
-            // they show only on the part past the booking.
+            // Under Differentiate without color the overage is open
+            // stripes instead — the fill covers them, so they show only
+            // on the part past the booking.
+            let stripesOverage = isOver && DifferentiateWithoutColorStore.shared.isOn
             RoundedRectangle(cornerRadius: YieldRadius.progressBar)
-                .fill(isOver ? YieldStatusColors.over.opacity(0.4) : YieldColors.progressTrack)
+                .fill(stripesOverage ? Color.clear
+                      : isOver ? YieldStatusColors.over.opacity(0.4) : YieldColors.progressTrack)
                 .overlay {
-                    if isOver && DifferentiateWithoutColorStore.shared.isOn {
-                        OverHatch(spacing: 3)
-                            .stroke(YieldStatusColors.over, lineWidth: 1)
+                    if stripesOverage {
+                        OverStripes()
                             .clipShape(RoundedRectangle(cornerRadius: YieldRadius.progressBar))
                     }
                 }
@@ -714,11 +715,12 @@ struct SegmentedProgressBarView: View {
                             // Under Differentiate without color, striped
                             // as well as red, so the hour the budget broke
                             // shows without the colour.
+                            // (Open stripes on the empty slot, or solid red.)
                             Rectangle()
-                                .fill(YieldStatusColors.over)
+                                .fill(DifferentiateWithoutColorStore.shared.isOn ? Color.clear : YieldStatusColors.over)
                                 .overlay {
                                     if DifferentiateWithoutColorStore.shared.isOn {
-                                        OverHatch().stroke(YieldColors.background.opacity(0.6), lineWidth: 1)
+                                        OverStripes()
                                     }
                                 }
                                 .frame(width: max(CGFloat(cell.overHours / target) * cellWidth * fillProgress, 0))
