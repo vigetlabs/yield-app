@@ -521,9 +521,19 @@ struct ProgressBarView: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // Background: overage color when over, default otherwise
+            // Background: overage color when over, default otherwise.
+            // Under Differentiate without color the overage is striped
+            // in the solid red too — the fill covers the stripes, so
+            // they show only on the part past the booking.
             RoundedRectangle(cornerRadius: YieldRadius.progressBar)
                 .fill(isOver ? YieldStatusColors.over.opacity(0.4) : YieldColors.progressTrack)
+                .overlay {
+                    if isOver && DifferentiateWithoutColorStore.shared.isOn {
+                        OverHatch(spacing: 3)
+                            .stroke(YieldStatusColors.over, lineWidth: 1)
+                            .clipShape(RoundedRectangle(cornerRadius: YieldRadius.progressBar))
+                    }
+                }
                 .frame(width: YieldDimensions.progressBarWidth, height: YieldDimensions.progressBarHeight)
 
             // Fill: booked portion. Dimmed when a day filter is active so
