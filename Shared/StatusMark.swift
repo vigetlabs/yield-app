@@ -90,18 +90,19 @@ struct OverHatch: Shape {
 }
 
 /// The over-budget fill under Differentiate without color: solid red
-/// stripes with open gaps. The caller draws nothing red beneath, so
-/// the gaps show the surface the bar sits on — the panel, an open
-/// row's tint, a day cell's empty slot — and stripe and gap are as far
-/// apart as the red is from that surface, rather than two shades of
-/// one hue.
+/// stripes over a faint red wash. The caller draws nothing red beneath,
+/// so the wash sits on whatever the bar does — the panel, an open
+/// row's tint, a day cell's empty slot. The wash keeps the overage
+/// reading as part of the bar; the stripes carry it without the hue.
 ///
-/// 5pt apart along the bar is 3.5pt across the 45° stripes: a 1.5pt
-/// stripe and a 2pt gap, open enough to read on a 4pt bar.
+/// 4pt apart along the bar is 2.8pt across the 45° stripes: a 1.25pt
+/// stripe and a 1.5pt gap.
 struct OverStripes: View {
     var body: some View {
-        OverHatch()
-            .stroke(YieldStatusColors.over, lineWidth: 1.5)
-            .clipped()
+        ZStack {
+            Rectangle().fill(YieldStatusColors.over.opacity(0.2))
+            OverHatch(spacing: 4).stroke(YieldStatusColors.over, lineWidth: 1.25)
+        }
+        .clipped()
     }
 }
