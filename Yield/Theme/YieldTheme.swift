@@ -9,7 +9,7 @@ import SwiftUI
 /// palette is shared: the greens and ambers are status semantics tuned
 /// for WCAG against both appearances, and they read the same under
 /// either theme. Light/dark is a separate axis (`AppearanceMode`) and
-/// composes with this one.
+/// composes with this one, and so does contrast (`ContrastStore`).
 ///
 /// Every token in `DesignTokens.swift` resolves through
 /// `ThemeStore.shared.theme`, so a view asks for a role —
@@ -90,10 +90,11 @@ enum YieldTheme: String, CaseIterable {
     func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         switch self {
         case .editorial:
-            switch weight {
-            case .medium:   return .custom("DMSans-Medium", size: size)
-            case .semibold: return .custom("DMSans-SemiBold", size: size)
-            default:        return .custom("DMSans-Regular", size: size)
+            // DM Sans stops at SemiBold; heavier asks get its heaviest.
+            switch ContrastStore.shared.weight(weight) {
+            case .medium:                         return .custom("DMSans-Medium", size: size)
+            case .semibold, .bold, .heavy, .black: return .custom("DMSans-SemiBold", size: size)
+            default:                              return .custom("DMSans-Regular", size: size)
             }
         case .system:
             return Self.manrope(scaled(size), weight)
@@ -104,9 +105,12 @@ enum YieldTheme: String, CaseIterable {
     func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         switch self {
         case .editorial:
-            switch weight {
-            case .medium: return .custom("JetBrainsMono-Medium", size: size)
-            default:      return .custom("JetBrainsMono-Regular", size: size)
+            // JetBrains Mono is bundled at Regular and Medium only.
+            switch ContrastStore.shared.weight(weight) {
+            case .medium, .semibold, .bold, .heavy, .black:
+                return .custom("JetBrainsMono-Medium", size: size)
+            default:
+                return .custom("JetBrainsMono-Regular", size: size)
             }
         case .system:
             return Self.manrope(scaled(size), weight == .regular ? .medium : weight).monospacedDigit()
@@ -129,8 +133,10 @@ enum YieldTheme: String, CaseIterable {
         }
     }
 
+    /// Every Manrope font goes through here, so high contrast's
+    /// heavier weights reach the presets as well as the family calls.
     static func manrope(_ size: CGFloat, _ weight: Font.Weight) -> Font {
-        .custom(manropeName(weight), size: size)
+        .custom(manropeName(ContrastStore.shared.weight(weight)), size: size)
     }
 
     // MARK: - Font families (AppKit)
@@ -140,27 +146,32 @@ enum YieldTheme: String, CaseIterable {
     func nsTitle(_ size: CGFloat) -> NSFont {
         switch self {
         case .editorial: return NSFont(name: "Newsreader-Regular", size: size) ?? .systemFont(ofSize: size)
-        case .system:    return NSFont(name: "Manrope-SemiBold", size: scaled(size)) ?? .systemFont(ofSize: scaled(size), weight: .semibold)
+        case .system:
+            let bold = ContrastStore.shared.isHigh
+            return NSFont(name: bold ? "Manrope-Bold" : "Manrope-SemiBold", size: scaled(size))
+                ?? .systemFont(ofSize: scaled(size), weight: bold ? .bold : .semibold)
         }
     }
 
     func nsLabel(_ size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont {
+        let weight = ContrastStore.shared.weight(weight)
         switch self {
         case .editorial:
             let name: String
             switch weight {
-            case .medium:   name = "DMSans-Medium"
-            case .semibold: name = "DMSans-SemiBold"
-            default:        name = "DMSans-Regular"
+            case .medium:                          name = "DMSans-Medium"
+            case .semibold, .bold, .heavy, .black: name = "DMSans-SemiBold"
+            default:                               name = "DMSans-Regular"
             }
             return NSFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: weight)
         case .system:
             let name: String
             switch weight {
-            case .medium:   name = "Manrope-Medium"
-            case .semibold: name = "Manrope-SemiBold"
-            case .bold:     name = "Manrope-Bold"
-            default:        name = "Manrope-Regular"
+            case .medium:        name = "Manrope-Medium"
+            case .semibold:      name = "Manrope-SemiBold"
+            case .bold:          name = "Manrope-Bold"
+            case .heavy, .black: name = "Manrope-ExtraBold"
+            default:             name = "Manrope-Regular"
             }
             return NSFont(name: name, size: scaled(size)) ?? .systemFont(ofSize: scaled(size), weight: weight)
         }
@@ -279,7 +290,8 @@ enum YieldTheme: String, CaseIterable {
     // and brighten on hover, as they always have.
     var buttonHeight: CGFloat            { self == .editorial ? 22 : 32 }
     var buttonHorizontalPadding: CGFloat { self == .editorial ? 11 : 12 }
-    var buttonRestingOpacity: Double     { self == .editorial ? 0.8 : 1.0 }
+    /// High contrast rests every button at full strength.
+    var buttonRestingOpacity: Double     { self == .editorial && !ContrastStore.shared.isHigh ? 0.8 : 1.0 }
     /// Corner radius for text buttons and header chips specifically —
     /// not the general `buttonRadius`, which other small controls
     /// share. System takes the kit's 8pt button corner.
@@ -329,5 +341,110 @@ final class ThemeStore {
         guard theme != self.theme else { return }
         self.theme = theme
         UserDefaults.standard.set(theme.rawValue, forKey: DefaultsKey.uiTheme)
+    }
+}
+
+// MARK: - Contrast
+
+/// Settings → Display → Contrast. `system` follows macOS's Increase
+/// contrast (Accessibility → Display); the other two override it for
+/// Yield alone.
+enum ContrastMode: String, CaseIterable {
+    case system, high, standard
+
+    static let `default`: ContrastMode = .system
+
+    var label: String {
+        switch self {
+        case .system:   return "System"
+        case .high:     return "High"
+        case .standard: return "Standard"
+        }
+    }
+
+    /// Whether this choice draws high contrast, given macOS's setting.
+    func isHigh(systemIncreaseContrast: Bool) -> Bool {
+        switch self {
+        case .system:   return systemIncreaseContrast
+        case .high:     return true
+        case .standard: return false
+        }
+    }
+}
+
+/// Whether the app draws in high contrast, and the choice behind it.
+///
+/// Like `ThemeStore`, it's `@Observable` and read by every colour and
+/// font token, so flipping it — from Settings or from macOS's own
+/// switch — re-renders every view that uses one. High contrast is an
+/// axis of its own: it composes with both themes and both appearances.
+@Observable
+final class ContrastStore {
+    static let shared = ContrastStore()
+
+    private(set) var mode: ContrastMode
+    private(set) var systemIncreaseContrast: Bool
+
+    /// The widgets don't decide: the app sends what it drew with in
+    /// the snapshot, and the extension takes it as given.
+    private var forced: Bool?
+
+    var isHigh: Bool {
+        forced ?? mode.isHigh(systemIncreaseContrast: systemIncreaseContrast)
+    }
+
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    private init() {
+        let raw = UserDefaults.standard.string(forKey: DefaultsKey.contrastMode)
+            ?? ContrastMode.default.rawValue
+        mode = ContrastMode(rawValue: raw) ?? .default
+        systemIncreaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            let value = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+            if value != self.systemIncreaseContrast { self.systemIncreaseContrast = value }
+        }
+    }
+
+    func select(_ mode: ContrastMode) {
+        guard mode != self.mode else { return }
+        self.mode = mode
+        UserDefaults.standard.set(mode.rawValue, forKey: DefaultsKey.contrastMode)
+    }
+
+    /// For the widget extension, which draws what the app tells it to.
+    func force(_ isHigh: Bool) {
+        guard forced != isHigh else { return }
+        forced = isHigh
+    }
+
+    /// A step heavier, for high contrast: thin strokes are the first
+    /// thing to break up at low vision. Fonts that stop short of the
+    /// next weight fall back to their heaviest (see the family maps).
+    func weight(_ weight: Font.Weight) -> Font.Weight {
+        guard isHigh else { return weight }
+        switch weight {
+        case .ultraLight, .thin, .light, .regular: return .medium
+        case .medium:   return .semibold
+        case .semibold: return .bold
+        case .bold:     return .heavy
+        default:        return weight
+        }
+    }
+
+    func weight(_ weight: NSFont.Weight) -> NSFont.Weight {
+        guard isHigh else { return weight }
+        switch weight {
+        case .medium:   return .semibold
+        case .semibold: return .bold
+        case .bold:     return .heavy
+        case .heavy, .black: return weight
+        default:        return .medium
+        }
     }
 }

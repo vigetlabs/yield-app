@@ -24,15 +24,22 @@ private func dynamicColor(light: NSColor, dark: NSColor) -> Color {
 /// are macOS's semantic colors — see `System` below.
 enum YieldColors {
     private static var theme: YieldTheme { ThemeStore.shared.theme }
+    /// Read through `ContrastStore` so a view re-renders when it flips.
+    static var isHighContrast: Bool { ContrastStore.shared.isHigh }
+
+    /// `normal`, or `high` while high contrast is on.
+    private static func hc(_ normal: @autoclosure () -> Color, _ high: Color) -> Color {
+        isHighContrast ? high : normal()
+    }
 
     static var background: Color      { theme == .editorial ? Editorial.background : System.background }
-    static var greenAccent: Color     { theme == .editorial ? Editorial.greenAccent : System.greenAccent }
+    static var greenAccent: Color     { hc(theme == .editorial ? Editorial.greenAccent : System.greenAccent, HighContrast.greenAccent) }
     static var greenDim: Color        { greenAccent.opacity(0.3) }
-    static var yellowAccent: Color    { theme == .editorial ? Editorial.yellowAccent : System.yellowAccent }
+    static var yellowAccent: Color    { hc(theme == .editorial ? Editorial.yellowAccent : System.yellowAccent, HighContrast.yellowAccent) }
     static var yellowDim: Color       { yellowAccent.opacity(0.3) }
     static var yellowFaint: Color     { yellowAccent.opacity(0.1) }
-    static var border: Color          { theme == .editorial ? Editorial.border : System.border }
-    static var buttonBorder: Color    { theme == .editorial ? Editorial.buttonBorder : System.buttonBorder }
+    static var border: Color          { hc(theme == .editorial ? Editorial.border : System.border, HighContrast.border) }
+    static var buttonBorder: Color    { hc(theme == .editorial ? Editorial.buttonBorder : System.buttonBorder, HighContrast.buttonBorder) }
     static var greenBorderActive: Color { greenAccent.opacity(0.3) }
     /// The color of things you click: filled and tinted buttons, text
     /// links, selectable calendar events. Distinct from `greenAccent`,
@@ -40,13 +47,13 @@ enum YieldColors {
     /// both, so the two resolve to the same color there; System gives
     /// controls the kit's blue and keeps status on a fixed green, so
     /// a healthy project never borrows the color of a button.
-    static var controlAccent: Color   { theme == .editorial ? Editorial.greenAccent : System.controlAccent }
+    static var controlAccent: Color   { theme == .editorial ? greenAccent : hc(System.controlAccent, HighContrast.controlAccent) }
     /// A filled ("contained") button: its fill, its hover fill and the
     /// label on it. Editorial's filled button is its green with the
     /// label knocked out to the panel colour, as it always was.
-    static var controlFill: Color      { theme == .editorial ? Editorial.greenAccent : System.controlFill }
-    static var controlFillHover: Color { theme == .editorial ? Editorial.greenAccent : System.controlFillHover }
-    static var onControlFill: Color    { theme == .editorial ? Editorial.background : System.onControlFill }
+    static var controlFill: Color      { theme == .editorial ? greenAccent : hc(System.controlFill, HighContrast.controlFill) }
+    static var controlFillHover: Color { theme == .editorial ? greenAccent : hc(System.controlFillHover, HighContrast.controlFillHover) }
+    static var onControlFill: Color    { theme == .editorial ? Editorial.background : hc(System.onControlFill, HighContrast.onControlFill) }
     /// A surface lifted off the panel (System). Editorial has no raised
     /// surfaces; it resolves to the panel colour there.
     static var raised: Color           { theme == .editorial ? Editorial.background : System.raised }
@@ -54,9 +61,9 @@ enum YieldColors {
     static var shadow: Color           { theme == .editorial ? Color.black : System.shadow }
     /// The band behind a client header. Editorial's is its ordinary
     /// surface tint.
-    static var sectionBand: Color      { theme == .editorial ? Editorial.surfaceDefault : System.sectionBand }
+    static var sectionBand: Color      { hc(theme == .editorial ? Editorial.surfaceDefault : System.sectionBand, HighContrast.sectionBand) }
     /// Hover wash on a project row.
-    static var rowHover: Color         { controlAccent.opacity(0.06) }
+    static var rowHover: Color         { controlAccent.opacity(isHighContrast ? 0.12 : 0.06) }
     static var controlAccentSubtle: Color { controlAccent.opacity(0.15) }
     static var controlAccentFaint: Color  { controlAccent.opacity(0.04) }
     static var controlAccentBorder: Color { controlAccent.opacity(0.15) }
@@ -64,19 +71,26 @@ enum YieldColors {
     /// Fill for the day strip's bars on days other than today. Editorial
     /// keeps them in muted ink, so green stays the colour of a running
     /// timer.
-    static var idleFill: Color        { theme == .editorial ? Editorial.onBackground.opacity(0.4) : System.idleFill }
+    static var idleFill: Color        { hc(theme == .editorial ? Editorial.onBackground.opacity(0.4) : System.idleFill, HighContrast.idleFill) }
     /// Fill for today's bar in the day strip, and the week's, while no
     /// timer runs. System's control blue; Editorial's ink.
-    static var dayBarToday: Color     { theme == .editorial ? Editorial.onBackground.opacity(0.75) : System.controlFill }
+    static var dayBarToday: Color     { theme == .editorial ? Editorial.onBackground.opacity(isHighContrast ? 0.9 : 0.75) : controlFill }
     /// What Forecast booked, behind a day strip bar's fill: a step up
     /// from the empty track, well short of a logged fill.
-    static var bookedGhost: Color     { onBackground.opacity(0.16) }
-    static var textPrimary: Color     { theme == .editorial ? Editorial.textPrimary : System.textPrimary }
-    static var textSecondary: Color   { theme == .editorial ? Editorial.textSecondary : System.textSecondary }
-    static var surfaceDefault: Color  { theme == .editorial ? Editorial.surfaceDefault : System.surfaceDefault }
-    static var surfaceActive: Color   { theme == .editorial ? Editorial.surfaceActive : System.surfaceActive }
-    static var progressTrack: Color   { theme == .editorial ? Editorial.progressTrack : System.progressTrack }
-    static var onBackground: Color    { theme == .editorial ? Editorial.onBackground : System.onBackground }
+    static var bookedGhost: Color     { onBackground.opacity(isHighContrast ? 0.34 : 0.16) }
+    static var textPrimary: Color     { hc(theme == .editorial ? Editorial.textPrimary : System.textPrimary, HighContrast.textPrimary) }
+    static var textSecondary: Color   { hc(theme == .editorial ? Editorial.textSecondary : System.textSecondary, HighContrast.textSecondary) }
+    /// Text set quieter than secondary — a hint, a placeholder, an
+    /// axis label. High contrast doesn't do quieter than secondary.
+    static func textFaded(_ opacity: Double) -> Color {
+        isHighContrast ? textSecondary : textSecondary.opacity(opacity)
+    }
+    static var surfaceDefault: Color  { hc(theme == .editorial ? Editorial.surfaceDefault : System.surfaceDefault, HighContrast.surfaceDefault) }
+    static var surfaceActive: Color   { hc(theme == .editorial ? Editorial.surfaceActive : System.surfaceActive, HighContrast.surfaceActive) }
+    static var progressTrack: Color   { hc(theme == .editorial ? Editorial.progressTrack : System.progressTrack, HighContrast.progressTrack) }
+    static var onBackground: Color    { hc(theme == .editorial ? Editorial.onBackground : System.onBackground, HighContrast.textPrimary) }
+    /// The label on a green badge (System).
+    static var greenInk: Color        { hc(System.greenInk, HighContrast.greenAccent) }
 
     /// The original palette. Dark mode is the original `#1A1B1C`-era
     /// scheme on `#151617`; light mode is a slightly cool off-white that
@@ -200,6 +214,56 @@ enum YieldColors {
         /// The kit's grey shadow colour (Grey / 05). Dark surfaces get
         /// plain black; a grey shadow on near-black is invisible.
         static let shadow = dynamicColor(light: hex(0x616161), dark: hex(0x000000))
+    }
+}
+
+// MARK: - High contrast
+
+extension YieldColors {
+    /// The palette under high contrast (Settings → Display → Contrast,
+    /// or macOS's Increase contrast), shared by both themes. Panel
+    /// backgrounds stay each theme's own; everything drawn on them is
+    /// firmer:
+    ///
+    /// - Text and status colours hold 7:1 (WCAG AAA) on both themes'
+    ///   backgrounds in both appearances, and at least 6:1 on the
+    ///   surfaces below. Worst case is `over` on dark surfaces, 6.2:1.
+    /// - Hairlines and button borders hold 3:1, the non-text minimum.
+    /// - Translucent washes are roughly doubled.
+    ///
+    /// `ContrastTests` checks the text figures; changing a value means
+    /// it still has to pass.
+    enum HighContrast {
+        private static func hex(_ light: UInt32, _ dark: UInt32,
+                                lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
+            func ns(_ v: UInt32, _ a: CGFloat) -> NSColor {
+                NSColor(red: CGFloat((v >> 16) & 0xFF) / 255,
+                        green: CGFloat((v >> 8) & 0xFF) / 255,
+                        blue: CGFloat(v & 0xFF) / 255, alpha: a)
+            }
+            return dynamicColor(light: ns(light, lightAlpha), dark: ns(dark, darkAlpha))
+        }
+
+        static let textPrimary    = hex(0x000000, 0xFFFFFF)
+        static let textSecondary  = hex(0x3D3D3F, 0xD4D4D4)   // 10.8 / 12.6
+        static let greenAccent    = hex(0x0A5A35, 0x3DF0A8)   //  8.3 / 12.7
+        static let yellowAccent   = hex(0x6E4500, 0xFFDC6E)   //  8.4 / 14.0
+        static let over           = hex(0xA30A07, 0xFF9997)   //  8.1 /  9.2
+        static let prospective    = hex(0x91164F, 0xFFA3CB)   //  8.6 / 10.1
+        static let unbooked       = hex(0x4D4D4D, 0xBDBDBD)   //  8.5 / 10.0
+        /// System's controls: its blue, deeper (light) and paler (dark).
+        static let controlAccent  = hex(0x0A438C, 0xB0D0FA)   //  9.6 / 11.8
+        /// White on the fill: 9.6:1 light, 7.9:1 dark.
+        static let controlFill      = hex(0x0A438C, 0x0D4EA6)
+        static let controlFillHover = hex(0x0F56B3, 0x1672EC)
+        static let onControlFill    = hex(0xFFFFFF, 0xFFFFFF)
+        static let border         = hex(0x8A8A8A, 0x6E6E6E)   //  3.5 / 3.6
+        static let buttonBorder   = hex(0x5C5C5C, 0xA6A6A6)
+        static let surfaceDefault = hex(0x000000, 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.10)
+        static let surfaceActive  = hex(0x000000, 0xFFFFFF, lightAlpha: 0.13, darkAlpha: 0.20)
+        static let sectionBand    = hex(0x000000, 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.07)
+        static let progressTrack  = hex(0x000000, 0xFFFFFF, lightAlpha: 0.20, darkAlpha: 0.26)
+        static let idleFill       = hex(0x000000, 0xFFFFFF, lightAlpha: 0.55, darkAlpha: 0.60)
     }
 }
 
@@ -385,16 +449,19 @@ enum YieldStatusColors {
 
     /// Over budget.
     static var over: Color {
-        theme == .editorial ? Editorial.over : YieldColors.System.over
+        if YieldColors.isHighContrast { return YieldColors.HighContrast.over }
+        return theme == .editorial ? Editorial.over : YieldColors.System.over
     }
     /// Unbooked status line.
     static var unbooked: Color {
-        theme == .editorial ? Editorial.unbooked : YieldColors.System.unbooked
+        if YieldColors.isHighContrast { return YieldColors.HighContrast.unbooked }
+        return theme == .editorial ? Editorial.unbooked : YieldColors.System.unbooked
     }
     /// Prospective / proposal-stage Forecast projects — booked but not
     /// yet linked to a Harvest project.
     static var prospective: Color {
-        theme == .editorial ? Editorial.prospective : YieldColors.System.prospective
+        if YieldColors.isHighContrast { return YieldColors.HighContrast.prospective }
+        return theme == .editorial ? Editorial.prospective : YieldColors.System.prospective
     }
     /// A calendar meeting, wherever one is drawn: the prompt and
     /// reminder bars, the timer bar's calendar glyph, System's day
@@ -405,7 +472,7 @@ enum YieldStatusColors {
     /// shipped with, at the strength each place used; System uses the
     /// theme's own red.
     static func errorText(editorialOpacity: Double = 1) -> Color {
-        guard theme == .editorial else { return over }
+        guard theme == .editorial, !YieldColors.isHighContrast else { return over }
         return editorialOpacity == 1 ? Color.red : Color.red.opacity(editorialOpacity)
     }
     /// Warning amber — booked in Forecast, not a member in Harvest. The

@@ -783,7 +783,7 @@ struct ServiceErrorRow: View {
     private func secondaryText(_ s: String) -> some View {
         Text(s)
             .font(YieldFonts.label(compact ? 9 : 10))
-            .foregroundStyle(YieldColors.textSecondary.opacity(0.7))
+            .foregroundStyle(YieldColors.textFaded(0.7))
             .multilineTextAlignment(compact ? .leading : .center)
     }
 }

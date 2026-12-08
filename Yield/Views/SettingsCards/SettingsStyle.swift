@@ -199,7 +199,7 @@ struct SettingsActionRow: View {
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(YieldColors.textSecondary.opacity(0.5))
+                    .foregroundStyle(YieldColors.textFaded(0.5))
             }
             .settingsRowPadding()
             .contentShape(Rectangle())

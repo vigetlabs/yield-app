@@ -90,16 +90,24 @@ final class ThemeSnapshotTests: XCTestCase {
 
     /// Renders every panel surface in both themes, Editorial first, to
     /// `YIELD_SNAPSHOT_DIR` as `<surface>-<theme>-<appearance>.png`, for
-    /// comparing the two looks side by side.
+    /// comparing the two looks side by side. Set
+    /// `YIELD_SNAPSHOT_CONTRAST=high` to render them in high contrast.
     func test_renderThemes() throws {
-        guard let dir = ProcessInfo.processInfo.environment["YIELD_SNAPSHOT_DIR"] else {
+        let environment = ProcessInfo.processInfo.environment
+        guard let dir = environment["YIELD_SNAPSHOT_DIR"] else {
             throw XCTSkip("Set YIELD_SNAPSHOT_DIR to write theme snapshots")
         }
         let outDir = URL(fileURLWithPath: dir, isDirectory: true)
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
         let original = ThemeStore.shared.theme
-        defer { ThemeStore.shared.select(original); NSApp.appearance = nil }
+        let originalContrast = ContrastStore.shared.mode
+        ContrastStore.shared.select(environment["YIELD_SNAPSHOT_CONTRAST"] == "high" ? .high : .standard)
+        defer {
+            ThemeStore.shared.select(original)
+            ContrastStore.shared.select(originalContrast)
+            NSApp.appearance = nil
+        }
 
         let appearances: [(NSAppearance.Name, ColorScheme, String)] = [(.darkAqua, .dark, "dark"), (.aqua, .light, "light")]
 

@@ -14,6 +14,8 @@ enum DefaultsKey {
     /// Selected `YieldTheme` raw value. Read by `ThemeStore` at launch;
     /// `AppearanceMode` (light/dark) is a separate axis.
     static let uiTheme = "uiTheme"
+    /// `ContrastMode` raw value. Read by `ContrastStore` at launch.
+    static let contrastMode = "contrastMode"
     static let menuBarLabelMode = "menuBarLabelMode"
     /// Selected `MenuBarStyle` raw value — which graphic the menu bar
     /// item draws. `menuBarLabelMode` (the text) is a separate axis.

@@ -31,7 +31,8 @@ final class WidgetPublisher {
 
     private func observe() {
         let state = withObservationTracking {
-            Self.state(of: viewModel, theme: ThemeStore.shared.theme)
+            Self.state(of: viewModel, theme: ThemeStore.shared.theme,
+                       highContrast: ContrastStore.shared.isHigh)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
@@ -49,14 +50,16 @@ final class WidgetPublisher {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    private static func state(of viewModel: TimeComparisonViewModel, theme: YieldTheme) -> State {
+    private static func state(of viewModel: TimeComparisonViewModel, theme: YieldTheme,
+                              highContrast: Bool) -> State {
         guard viewModel.isConfigured else { return .signedOut }
         guard viewModel.lastUpdated != nil else { return .loading }
-        return .ready(snapshot(of: viewModel, theme: theme))
+        return .ready(snapshot(of: viewModel, theme: theme, highContrast: highContrast))
     }
 
     /// Internal for tests.
-    static func snapshot(of viewModel: TimeComparisonViewModel, theme: YieldTheme) -> WidgetSnapshot {
+    static func snapshot(of viewModel: TimeComparisonViewModel, theme: YieldTheme,
+                         highContrast: Bool = false) -> WidgetSnapshot {
         // Every figure to the second: sums of Harvest's hours otherwise
         // differ in the last binary place between refreshes, and each
         // difference would spend a widget reload.
@@ -159,6 +162,7 @@ final class WidgetPublisher {
 
         return WidgetSnapshot(
             theme: theme.rawValue,
+            highContrast: highContrast,
             todayOtherEntries: s(viewModel.totalTodayLogged - running),
             weekOtherEntries: s(viewModel.totalLogged + viewModel.totalUnbookedLogged - running),
             weekBudget: max(viewModel.totalBooked, viewModel.weeklyHoursTarget),

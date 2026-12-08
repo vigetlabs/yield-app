@@ -76,6 +76,10 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// `YieldTheme` raw value.
     var theme: String
+    /// Whether the app is drawing in high contrast — its own setting
+    /// and macOS's already resolved, so the widgets just follow.
+    /// Optional so a snapshot written before it existed still decodes.
+    var highContrast: Bool? = nil
     /// Today's hours, not counting the running entry.
     var todayOtherEntries: Double
     /// This week's hours, not counting the running entry.

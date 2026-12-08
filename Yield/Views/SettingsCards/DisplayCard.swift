@@ -22,6 +22,11 @@ struct DisplayCard: View {
 
             SettingsRowDivider()
 
+            // Contrast (System / High / Standard)
+            contrastRow
+
+            SettingsRowDivider()
+
             // Menu bar graphic (Classic / ring / capsule / week bars)
             menuBarStyleRow
 
@@ -56,6 +61,18 @@ struct DisplayCard: View {
             selectedRawValue: ThemeStore.shared.theme.rawValue,
             title: { $0.label }
         ) { ThemeStore.shared.select(YieldTheme(rawValue: $0) ?? .default) }
+    }
+
+    /// Like the theme, read from and written to its store directly.
+    /// "System" follows macOS's Increase contrast.
+    private var contrastRow: some View {
+        SettingsEnumPickerRow(
+            icon: "eye",
+            label: "Contrast",
+            cases: ContrastMode.allCases,
+            selectedRawValue: ContrastStore.shared.mode.rawValue,
+            title: { $0.label }
+        ) { ContrastStore.shared.select(ContrastMode(rawValue: $0) ?? .default) }
     }
 
     private var menuBarStyleRow: some View {

@@ -48,6 +48,7 @@ Yield/
 - **Timer control**: start/stop/restart Harvest timers; creates new time entry if none exists for today
 - **Project sorting**: tracking projects first → most recently tracked → alphabetical
 - **Status thresholds**: ±10% of booked hours (min 0.5h) determines on-track/under/over
+- **High contrast**: Settings → Display → Contrast (System follows macOS's Increase contrast; High/Standard override it). `ContrastStore` holds it; colour tokens swap to `YieldColors.HighContrast` (text ≥ 7:1, checked by `ContrastTests`) and font weights step up one. The widgets get the resolved value in the snapshot
 - **Credentials**: stored in UserDefaults (`harvestToken`, `harvestAccountId`, `forecastAccountId`); single Harvest PAT is shared with Forecast API
 
 ## Desktop Widgets

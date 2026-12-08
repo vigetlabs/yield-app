@@ -819,7 +819,7 @@ struct TaskEntryRowView: View {
                     if entry.isRunning {
                         Group {
                             if ThemeStore.shared.theme.usesKitStyle {
-                                YieldBadge(text: "Now", tint: YieldColors.greenAccent, ink: YieldColors.System.greenInk)
+                                YieldBadge(text: "Now", tint: YieldColors.greenAccent, ink: YieldColors.greenInk)
                             } else {
                                 Text("Now")
                                     .font(YieldFonts.monoXS)

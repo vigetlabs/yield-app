@@ -41,6 +41,7 @@ struct TroubleshootingCard: View {
                         // The theme is held live by its store as well
                         // as in defaults.
                         ThemeStore.shared.select(.default)
+                        ContrastStore.shared.select(.default)
                     }
                 )
                 .settingsBlockPadding()

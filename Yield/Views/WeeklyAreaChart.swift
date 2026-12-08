@@ -118,7 +118,7 @@ struct WeeklyAreaChart: View {
             // Workday reference. Dashed on purpose — it's a reference
             // line, not a gridline, and the dash is what tells them apart.
             RuleMark(y: .value("Target", dailyTarget))
-                .foregroundStyle(YieldColors.textSecondary.opacity(0.5))
+                .foregroundStyle(YieldColors.textFaded(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
 
             if let day = hoveredDay {
