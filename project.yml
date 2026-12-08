@@ -17,8 +17,8 @@ settings:
     DEAD_CODE_STRIPPING: YES
     # Project level so the app and the widget extension share them: an
     # extension's version must match its app's. release.sh bumps these.
-    MARKETING_VERSION: "1.10.0"
-    CURRENT_PROJECT_VERSION: "74"
+    MARKETING_VERSION: "1.11.0"
+    CURRENT_PROJECT_VERSION: "75"
 
 packages:
   Sparkle:
