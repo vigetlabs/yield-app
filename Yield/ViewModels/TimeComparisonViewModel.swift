@@ -2211,9 +2211,37 @@ final class TimeComparisonViewModel {
             }
         }
 
-        if let candidate, !meetingPromptNotifiedIds.contains(candidate.id) {
+        // The bar may show up to two minutes early, but the banner says
+        // "Meeting started", so it waits for the actual start. Before
+        // then, re-check at the start itself instead of on the next
+        // 30s tick. If the user acts on the bar first, the event stops
+        // being eligible and no banner is sent.
+        guard let candidate, !meetingPromptNotifiedIds.contains(candidate.id) else { return }
+        if now >= candidate.start {
             meetingPromptNotifiedIds.insert(candidate.id)
             sendMeetingStartNotification(for: candidate)
+        } else {
+            scheduleMeetingStartCheck(at: candidate.start)
+        }
+    }
+
+    /// One pending wake-up at an upcoming meeting's start.
+    @ObservationIgnored private var meetingStartCheck: Task<Void, Never>? = nil
+    @ObservationIgnored private var meetingStartCheckDate: Date? = nil
+
+    @MainActor
+    private func scheduleMeetingStartCheck(at start: Date) {
+        guard meetingStartCheckDate != start else { return }
+        meetingStartCheck?.cancel()
+        meetingStartCheckDate = start
+        meetingStartCheck = Task { @MainActor [weak self] in
+            let delay = start.timeIntervalSinceNow
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.meetingStartCheckDate = nil
+            self.updateMeetingPrompt()
         }
     }
 
