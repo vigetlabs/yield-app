@@ -28,6 +28,17 @@ final class AppState {
         // another app's container.
         if !RuntimeEnvironment.isRunningTests {
             widgetPublisher = WidgetPublisher(viewModel: viewModel)
+            publishToNotchbar()
+        }
+    }
+
+    /// Republishes whenever anything the readout is built from changes,
+    /// the way `WidgetPublisher.observe` does for the widgets.
+    private func publishToNotchbar() {
+        withObservationTracking {
+            NotchbarBridge.publish(viewModel)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.publishToNotchbar() }
         }
     }
 }
@@ -135,6 +146,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
                 await AppState.shared.viewModel.refresh()
             }
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        NotchbarBridge.remove()
     }
 
     // MARK: - SPUStandardUserDriverDelegate (Gentle Reminders)
