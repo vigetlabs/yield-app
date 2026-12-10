@@ -3,6 +3,23 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.11.1</title>
+      <sparkle:version>76</sparkle:version>
+      <sparkle:shortVersionString>1.11.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Works with Notchbar.</strong> If you use Notchbar to see menu bar items hidden behind the notch, Yield now gives it the menu bar readout directly, along with the project and task the time is going to. There's nothing to set up, and without Notchbar nothing changes.</li>
+          <li><strong>Meeting notifications on time.</strong> The <em>Meeting started</em> notification now arrives when the meeting starts. It used to arrive two minutes early, with the prompt that lets you start a timer ahead of time.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.11.1/Yield-1.11.1.zip"
+        sparkle:edSignature="5y2UMggMMTOCnqUoRR6h8et7J3sae0RlvyT+qt4IP/mHyWZx18sjkl2ii4Vd6CetrVnk9cFFo+X8qCYPGDkiCw=="
+        length="4888172"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.11.0</title>
       <sparkle:version>75</sparkle:version>
       <sparkle:shortVersionString>1.11.0</sparkle:shortVersionString>
