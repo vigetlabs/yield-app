@@ -160,7 +160,11 @@ enum NotchbarBridge {
                               live: .init(on: viewModel.trackingProject != nil,
                                           startedAt: viewModel.trackingEntry?.timerStartedAt?.timeIntervalSince1970.rounded()),
                               symbol: symbol, actions: actions, ttl: ttl)
-        guard let data = try? JSONEncoder().encode(payload) else { return }
+        // Sorted, so the same readout is the same bytes: without it the keys come out in a
+        // different order from one encode to the next, and every call looks like a change.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(payload) else { return }
         guard data != lastWritten || lastWriteDate < now.addingTimeInterval(-ttl / 3) else { return }
         // Recorded even if the write fails, so a folder that can't be
         // written to is retried (and logged) at the refresh pace, not
