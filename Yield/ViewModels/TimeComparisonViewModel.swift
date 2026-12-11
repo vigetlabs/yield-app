@@ -2520,6 +2520,15 @@ final class TimeComparisonViewModel {
     @MainActor
     private func sendMeetingStartNotification(for event: CalendarEvent) {
         if RuntimeEnvironment.isRunningTests { return }
+        // Notchbar, when it can show it, carries the bar's main action on the alert itself.
+        let alert = NotchbarBridge.Alert(
+            id: "meeting-start-\(event.id)-\(Int(Date().timeIntervalSince1970))",
+            text: event.summary.isEmpty ? "Meeting starting" : "\(event.summary) starting",
+            detail: meetingPromptJoinsRunningTimer ? "Add it to your timer" : nil,
+            actions: [.init(title: "Not Now"),
+                      .init(title: meetingPromptJoinsRunningTimer ? "Add to Timer" : "Start Timer",
+                            url: WidgetLink.meetingStart(eventId: event.id).absoluteString)])
+        if NotchbarBridge.announce(alert, self) { return }
         let content = UNMutableNotificationContent()
         content.title = "Meeting started"
         content.body = meetingPromptJoinsRunningTimer
@@ -2815,6 +2824,13 @@ final class TimeComparisonViewModel {
     @MainActor
     private func sendPostMeetingNotification(for source: CalendarSourcedTimer) {
         if RuntimeEnvironment.isRunningTests { return }
+        // Clicking the alert itself opens the panel, where the bar offers to move the extra time.
+        let alert = NotchbarBridge.Alert(
+            id: "post-meeting-\(source.eventId)-\(Int(Date().timeIntervalSince1970))",
+            text: source.eventTitle.isEmpty ? "Meeting ended" : "\(source.eventTitle) ended",
+            detail: "Timer still running",
+            actions: [.init(title: "Keep Going"), .init(title: "Stop", url: WidgetLink.stop.absoluteString)])
+        if NotchbarBridge.announce(alert, self) { return }
         let content = UNMutableNotificationContent()
         content.title = "Meeting ended — timer still running"
         content.body = "\(source.eventTitle) is over. Open Yield to move the extra time."
@@ -2870,6 +2886,14 @@ final class TimeComparisonViewModel {
             : String(format: "%.1f", project.bookedHours)
         content.body = "\(project.qualifiedName): You've reached your booked hours (\(hours)h)"
         content.sound = .default
+        let alert = NotchbarBridge.Alert(
+            id: "booked-hours-\(project.id)-\(Int(Date().timeIntervalSince1970))",
+            text: "Time's up", detail: "\(project.qualifiedName) · \(hours)h booked",
+            actions: [.init(title: "Got it")])
+        if NotchbarBridge.announce(alert, self) {
+            NSSound(named: "Glass")?.play()
+            return
+        }
 
         let request = UNNotificationRequest(
             identifier: "booked-hours-\(project.id)",

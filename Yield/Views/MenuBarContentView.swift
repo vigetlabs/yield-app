@@ -642,13 +642,17 @@ private struct OpaqueMenuBarPanel: NSViewRepresentable {
         // before the view is attached, so `view.window` is nil here.
         Task { @MainActor in
             guard let window = view.window else { return }
-            window.isOpaque = true
-            window.backgroundColor = .windowBackgroundColor
-            // Remove the visual effect (vibrancy) view if present
-            if let contentView = window.contentView {
-                for case let effectView as NSVisualEffectView in contentView.subviews {
-                    effectView.state = .inactive
-                    effectView.material = .windowBackground
+            // `MenuPopupWindow`'s panel has no vibrancy to remove, and
+            // is clear so its rounded corners show.
+            if !(window is MenuPopupPanel) {
+                window.isOpaque = true
+                window.backgroundColor = .windowBackgroundColor
+                // Remove the visual effect (vibrancy) view if present
+                if let contentView = window.contentView {
+                    for case let effectView as NSVisualEffectView in contentView.subviews {
+                        effectView.state = .inactive
+                        effectView.material = .windowBackground
+                    }
                 }
             }
 

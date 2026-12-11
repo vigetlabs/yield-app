@@ -96,6 +96,7 @@ final class NotchbarBridgeTests: XCTestCase {
         XCTAssertEqual(payload["title"] as? String, "Yield")
         XCTAssertEqual(payload["ttl"] as? Double, 300)
         XCTAssertEqual(payload["bundleId"] as? String, Bundle.main.bundleIdentifier)
+        XCTAssertEqual(payload["action"] as? String, "yield://open")
     }
 
     func test_pausedTimer_saysPaused() throws {

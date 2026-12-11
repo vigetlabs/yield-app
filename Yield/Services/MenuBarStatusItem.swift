@@ -46,5 +46,6 @@ enum MenuBarStatusItem {
             String(describing: type(of: window)).contains("MenuBarExtra")
         }
         panel?.orderOut(nil)
+        MenuPopupWindow.shared.hide()
     }
 }

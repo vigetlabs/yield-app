@@ -21,6 +21,20 @@ enum WidgetCommand: Codable, Equatable, Hashable {
 enum WidgetLink {
     static let scheme = "yield"
     static let newTimer = URL(string: "yield://new-timer")!
+    /// Not a widget's: what Notchbar opens when its Yield row is
+    /// clicked. Shows the menu bar panel (`MenuPopupWindow`).
+    static let open = URL(string: "yield://open")!
+    /// Also Notchbar's: the button on its Yield card.
+    static let pause = URL(string: "yield://pause")!
+    static let resume = URL(string: "yield://resume")!
+    /// The buttons on Notchbar's meeting alerts. `meetingStart` carries the event's id, so a
+    /// stale button can't act on a later meeting.
+    static let stop = URL(string: "yield://stop")!
+    static func meetingStart(eventId: String) -> URL {
+        var parts = URLComponents(string: "yield://meeting-start")!
+        parts.queryItems = [URLQueryItem(name: "id", value: eventId)]
+        return parts.url!
+    }
 }
 
 enum WidgetCommandStore {

@@ -21,6 +21,21 @@ final class AppState {
     var isPanelOpen: Bool = false
     @ObservationIgnored private var widgetPublisher: WidgetPublisher?
 
+    /// The menu bar panel, or `MenuPopupWindow` standing in for it,
+    /// has just opened: refresh, so it reflects changes made outside
+    /// the app (throttled against rapid opening and closing).
+    func panelDidOpen() {
+        isPanelOpen = true
+        // Clear any delivered timer-change notification — the
+        // panel about to open shows the same state, so leaving
+        // the announcement in Notification Center would be
+        // redundant noise.
+        UNUserNotificationCenter.current().removeDeliveredNotifications(
+            withIdentifiers: [TimeComparisonViewModel.externalTimerChangeNotificationId]
+        )
+        Task { await viewModel.refreshIfStale() }
+    }
+
     func start() {
         viewModel.startAutoRefresh()
         // Not under XCTest: the test host is unsigned, so it has no App
@@ -50,14 +65,43 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
         userDriverDelegate: self
     )
 
-    /// `yield://` links, which the desktop widgets open. Arrives after
-    /// `applicationDidFinishLaunching` when the link launched the app.
+    /// `yield://` links, which the desktop widgets and Notchbar open.
+    /// Arrives after `applicationDidFinishLaunching` when the link
+    /// launched the app.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme == WidgetLink.scheme {
             switch url.host() {
             case WidgetLink.newTimer.host():
                 guard AppState.shared.viewModel.isConfigured else { continue }
                 NewTimerWindow.shared.show(viewModel: AppState.shared.viewModel)
+            case WidgetLink.open.host():
+                MenuPopupWindow.shared.show(viewModel: AppState.shared.viewModel)
+            // Through the same view-model actions as the panel's controls and the widget's
+            // buttons. Each does nothing unless a timer is in the state it expects.
+            case WidgetLink.pause.host():
+                let viewModel = AppState.shared.viewModel
+                guard viewModel.isConfigured, !viewModel.isHarvestDown, viewModel.trackingProject != nil else { continue }
+                Task { await viewModel.pauseTimer() }
+            case WidgetLink.resume.host():
+                let viewModel = AppState.shared.viewModel
+                guard viewModel.isConfigured, !viewModel.isHarvestDown, viewModel.pausedState != nil else { continue }
+                Task { await viewModel.resumeTimer() }
+            case WidgetLink.stop.host():
+                let viewModel = AppState.shared.viewModel
+                guard viewModel.isConfigured, !viewModel.isHarvestDown, viewModel.trackingProject != nil else { continue }
+                Task { await viewModel.stopBannerTimer() }
+            // The meeting prompt's own Start Timer / Add to Timer, for the meeting the alert
+            // named. A meeting Yield hasn't seen before needs the form, so the panel opens.
+            case "meeting-start":
+                let viewModel = AppState.shared.viewModel
+                let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+                guard viewModel.isConfigured, !viewModel.isHarvestDown,
+                      let id, viewModel.activeMeetingPrompt?.id == id else { continue }
+                Task {
+                    if await !viewModel.startTimerForMeetingPrompt() {
+                        MenuPopupWindow.shared.show(viewModel: viewModel)
+                    }
+                }
             default:
                 continue
             }
@@ -86,7 +130,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
         // observes `appearanceMode` and updates this on change, so the
         // user's selection takes effect without restarting.
         let raw = UserDefaults.standard.string(forKey: DefaultsKey.appearanceMode) ?? AppearanceMode.default.rawValue
-        applyAppearance(raw)
+        Self.applyAppearance(raw)
 
         // Refresh whenever the MenuBarExtra panel opens, so state reflects
         // any changes made outside the app (e.g. starting a timer in Harvest).
@@ -103,18 +147,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
             // MenuBarExtra's panel window has "MenuBarExtra" in its class name
             guard className.contains("MenuBarExtra") else { return }
             Task { @MainActor in
-                AppState.shared.isPanelOpen = true
                 // Learn where macOS put it, for the widgets' new-timer
                 // window to open in the same place.
                 MenuBarPanelPlacement.record(window)
-                // Clear any delivered timer-change notification — the
-                // panel about to open shows the same state, so leaving
-                // the announcement in Notification Center would be
-                // redundant noise.
-                UNUserNotificationCenter.current().removeDeliveredNotifications(
-                    withIdentifiers: [TimeComparisonViewModel.externalTimerChangeNotificationId]
-                )
-                await AppState.shared.viewModel.refreshIfStale()
+                AppState.shared.panelDidOpen()
             }
         }
         NotificationCenter.default.addObserver(
@@ -168,10 +204,27 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
 
     /// Apply an appearance choice (raw `AppearanceMode` value) to
     /// `NSApp.appearance`. Called on launch with the persisted value
-    /// and from `YieldApp` whenever the setting changes.
-    func applyAppearance(_ raw: String) {
+    /// and from `MenuBarPanelContent` whenever the setting changes.
+    static func applyAppearance(_ raw: String) {
         let mode = AppearanceMode(rawValue: raw) ?? .default
         NSApp.appearance = mode.nsAppearance
+    }
+}
+
+/// What the menu bar item shows when clicked. Its own view so that
+/// `MenuPopupWindow` can show exactly the same thing.
+struct MenuBarPanelContent: View {
+    let viewModel: TimeComparisonViewModel
+    /// Drives `NSApp.appearance` and the panel's preferred color scheme
+    /// so the user's appearance choice is honored at runtime.
+    @AppStorage(DefaultsKey.appearanceMode) private var appearanceModeRaw: String = AppearanceMode.default.rawValue
+
+    var body: some View {
+        MenuBarContentView(viewModel: viewModel)
+            .preferredColorScheme((AppearanceMode(rawValue: appearanceModeRaw) ?? .default).colorScheme)
+            .onChange(of: appearanceModeRaw) { _, newValue in
+                AppDelegate.applyAppearance(newValue)
+            }
     }
 }
 
@@ -185,22 +238,11 @@ struct YieldApp: App {
     /// Which graphic the item draws. Same reasoning as the label mode:
     /// reading it here makes the label closure re-run on change.
     @AppStorage(DefaultsKey.menuBarStyle) private var menuBarStyleRaw: String = MenuBarStyle.default.rawValue
-    /// Drives `NSApp.appearance` and the panel's preferred color scheme
-    /// so the user's appearance choice is honored at runtime.
-    @AppStorage(DefaultsKey.appearanceMode) private var appearanceModeRaw: String = AppearanceMode.default.rawValue
     private var viewModel: TimeComparisonViewModel { AppState.shared.viewModel }
-
-    private var appearanceMode: AppearanceMode {
-        AppearanceMode(rawValue: appearanceModeRaw) ?? .default
-    }
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContentView(viewModel: viewModel)
-                .preferredColorScheme(appearanceMode.colorScheme)
-                .onChange(of: appearanceModeRaw) { _, newValue in
-                    appDelegate.applyAppearance(newValue)
-                }
+            MenuBarPanelContent(viewModel: viewModel)
         } label: {
             let mode = MenuBarLabelMode(rawValue: menuBarLabelModeRaw) ?? .projectTime
             let style = MenuBarStyle(rawValue: menuBarStyleRaw) ?? .default
