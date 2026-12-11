@@ -58,27 +58,9 @@ enum NotchbarBridge {
         var detail: String
         /// Opened when the Notchbar row is clicked; see `MenuPopupWindow`.
         var action = WidgetLink.open.absoluteString
-        /// Shown beside the notch while Notchbar's panel is closed: only while a timer runs.
-        var live: Live
-
-        /// `true`/`false`, or with a start time an object, so Notchbar counts the time since
-        /// itself instead of waiting for this file to be rewritten.
-        struct Live: Encodable {
-            var on: Bool
-            var startedAt: Double?
-
-            private enum Key: String, CodingKey { case startedAt }
-
-            func encode(to encoder: Encoder) throws {
-                if on, let startedAt {
-                    var values = encoder.container(keyedBy: Key.self)
-                    try values.encode(startedAt, forKey: .startedAt)
-                } else {
-                    var value = encoder.singleValueContainer()
-                    try value.encode(on)
-                }
-            }
-        }
+        /// Shown beside the notch only while a timer runs, as the menu bar's own label: whatever
+        /// the label setting in Display shows, updated once a minute, not a clock ticking seconds.
+        var live: Bool
         /// An SF Symbol Notchbar draws in place of the app icon.
         var symbol: String
         /// Buttons on the Notchbar card.
@@ -157,8 +139,7 @@ enum NotchbarBridge {
         guard !text.isEmpty else { return remove() }
         let payload = Payload(alert: lastAlert, bundleId: Bundle.main.bundleIdentifier, text: text,
                               detail: detail.joined(separator: " · "),
-                              live: .init(on: viewModel.trackingProject != nil,
-                                          startedAt: viewModel.trackingEntry?.timerStartedAt?.timeIntervalSince1970.rounded()),
+                              live: viewModel.trackingProject != nil,
                               symbol: symbol, actions: actions, ttl: ttl)
         // Sorted, so the same readout is the same bytes: without it the keys come out in a
         // different order from one encode to the next, and every call looks like a change.

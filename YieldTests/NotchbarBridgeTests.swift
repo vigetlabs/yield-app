@@ -97,6 +97,8 @@ final class NotchbarBridgeTests: XCTestCase {
         XCTAssertEqual(payload["ttl"] as? Double, 300)
         XCTAssertEqual(payload["bundleId"] as? String, Bundle.main.bundleIdentifier)
         XCTAssertEqual(payload["action"] as? String, "yield://open")
+        // Beside the notch it shows the menu bar's own label, not a clock Notchbar would tick.
+        XCTAssertEqual(payload["live"] as? Bool, true)
     }
 
     func test_pausedTimer_saysPaused() throws {
@@ -120,6 +122,7 @@ final class NotchbarBridgeTests: XCTestCase {
 
         XCTAssertEqual(try published()["detail"] as? String,
                        "No timer running · \(vm.totalTodayLogged.formattedColon) today")
+        XCTAssertEqual(try published()["live"] as? Bool, false)
     }
 
     // MARK: - No readout
