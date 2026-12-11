@@ -3,6 +3,22 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.11.2</title>
+      <sparkle:version>77</sparkle:version>
+      <sparkle:shortVersionString>1.11.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Updates under the hood.</strong> Small improvements behind the scenes. Nothing changes in how you use Yield.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.11.2/Yield-1.11.2.zip"
+        sparkle:edSignature="fDvQqZHBG0K2o6RATbcv0dz61Zfk57+tLa5DeS7zNm5c2K/XgsPgUFdIDaYi7gMDYP/ZLIwAtTjMf1AXywTYAw=="
+        length="4920216"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.11.1</title>
       <sparkle:version>76</sparkle:version>
       <sparkle:shortVersionString>1.11.1</sparkle:shortVersionString>
