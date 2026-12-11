@@ -22,6 +22,8 @@ final class MenuPopupWindow: NSObject, NSWindowDelegate {
     /// drawers open, and AppKit grows a window from its bottom-left.
     private var anchor: NSPoint?
     private var resignActiveObserver: NSObjectProtocol?
+    /// Set while `place` moves the panel, which posts a resize of its own.
+    private var placing = false
 
     func show(viewModel: TimeComparisonViewModel) {
         NSApp.activate()
@@ -98,13 +100,19 @@ final class MenuPopupWindow: NSObject, NSWindowDelegate {
         AppState.shared.isPanelOpen = false
     }
 
+    /// Without drawing: `place` runs from `windowDidResize`, in the middle
+    /// of a resize SwiftUI started, and drawing there lays the hosting
+    /// view out again from inside its own layout. That ran out of stack
+    /// opening the panel from a meeting moment (Yield 1.11.2). The panel
+    /// draws at the end of the pass anyway.
     private func place(_ panel: NSPanel) {
-        guard let anchor else { return }
+        guard let anchor, !placing else { return }
         let size = panel.frame.size
         let frame = NSRect(x: anchor.x - size.width / 2, y: anchor.y - size.height, width: size.width, height: size.height)
-        if frame != panel.frame {
-            panel.setFrame(frame, display: true)
-        }
+        guard frame != panel.frame else { return }
+        placing = true
+        defer { placing = false }
+        panel.setFrame(frame, display: false)
     }
 
     func windowDidResize(_ notification: Notification) {

@@ -99,7 +99,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
                       let id, viewModel.activeMeetingPrompt?.id == id else { continue }
                 Task {
                     if await !viewModel.startTimerForMeetingPrompt() {
-                        MenuPopupWindow.shared.show(viewModel: viewModel)
+                        // From the run loop, not from inside this task's resumption, so the
+                        // panel is built and sized as it is when opened any other way.
+                        DispatchQueue.main.async { MenuPopupWindow.shared.show(viewModel: viewModel) }
                     }
                 }
             default:
