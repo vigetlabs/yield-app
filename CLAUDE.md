@@ -69,6 +69,8 @@ Yield/
 
 To try a widget build: `scripts/run-widget-dev.sh`. Every build registers another Yield.app with LaunchServices, and with several registered the widget service picks one it can't launch and the widget drops out of the gallery; the script builds, unregisters every other copy (the installed one too, or the widget buttons resolve to it and fail), restarts the widget and app-action services and opens the build. `open /Applications/Yield.app` puts the installed copy back.
 
+To run a change on this Mac without a release: `scripts/install-local.sh`. It archives the working tree, exports it signed with the Developer ID (so permissions carry over), replaces `/Applications/Yield.app` and relaunches it, keeping the old copy at `build/local/previous/`. No tests, version bump or notarizing, so the build is for this Mac only, and the next release replaces it.
+
 ## Release Process
 
 The build/sign/notarize half of a release is a single script — don't hand-run its steps:
