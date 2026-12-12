@@ -85,18 +85,33 @@ for _ in $(seq 1 15); do
   sleep 1
 done
 pgrep -f "${INSTALLED}/Contents/MacOS/" >/dev/null && fail "Yield didn't quit. Quit it and run this again."
+# The widget extension isn't part of the app's process and doesn't quit
+# with it. Left running, it keeps serving the desktop from the old copy
+# after that copy is moved to build/local/previous, and the widgets go
+# blank. The widget service starts the new one on demand.
+pkill -f "${INSTALLED}/Contents/PlugIns/" 2>/dev/null || true
 if [[ -d "$INSTALLED" ]]; then
   rm -rf "$PREVIOUS"
   mkdir -p "$(dirname "$PREVIOUS")"
   mv "$INSTALLED" "$PREVIOUS"
 fi
 ditto "$APP" "$INSTALLED"
-# Every build registers another Yield.app with LaunchServices; leave only
-# the installed one, so links and the widget resolve to it.
-for copy in "${ARCHIVE}/Products/Applications/Yield.app" "$APP" "$PREVIOUS" \
-            "${DERIVED}/Build/Products/Debug/Yield.app" "${DERIVED}/Build/Products/Release/Yield.app"; do
-  [[ -d "$copy" ]] && "$LSREGISTER" -u "$copy" >/dev/null 2>&1 || true
+# Every build registers another Yield.app with LaunchServices (this
+# script's, Xcode's DerivedData, other worktrees); leave only the
+# installed one, so links and the widget resolve to it.
+"$LSREGISTER" -dump 2>/dev/null \
+  | sed -nE 's/^path: +(.*\/Yield\.app) \(0x[0-9a-f]+\)$/\1/p' | sort -u \
+  | while read -r copy; do
+      [[ "$copy" == "$INSTALLED" ]] && continue
+      "$LSREGISTER" -u "$copy" >/dev/null 2>&1 || true
+    done
+# Archives aren't always in the dump under their own path; drop them by name.
+for copy in "${ARCHIVE}/Products/Applications/Yield.app" "$PREVIOUS"; do
+  [[ -d "$copy" ]] && "$LSREGISTER" -u "${PWD}/${copy}" >/dev/null 2>&1 || true
 done
-"$LSREGISTER" -f "$INSTALLED"
+"$LSREGISTER" -f -R "$INSTALLED"
+# Restart the widget and app-action services so they pick up the new copy.
+killall chronod 2>/dev/null || true
+killall linkd 2>/dev/null || true
 open "$INSTALLED"
 ok "Installed ${INSTALLED} ($(defaults read "${INSTALLED}/Contents/Info" CFBundleShortVersionString), Developer ID, not notarized)"
