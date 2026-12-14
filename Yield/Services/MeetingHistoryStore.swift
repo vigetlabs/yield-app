@@ -108,6 +108,7 @@ final class MeetingHistoryStore {
     /// Drop every memory ("Forget Remembered Meetings" in Settings).
     /// Each meeting asks where it belongs again the next time.
     func forgetAll() {
+        LogStore.shared.log("Forgot \(memories.count) remembered meetings", category: .info)
         memories.removeAll()
         save()
     }
@@ -163,7 +164,12 @@ final class MeetingHistoryStore {
             )
             // Re-save in the new shape so subsequent loads take the fast path.
             save()
+            return
         }
+
+        // Neither shape decodes. The next save would overwrite the
+        // history with whatever is recorded after this, so say so.
+        LogStore.shared.log("Remembered meetings couldn't be read (\(data.count) bytes); starting empty")
     }
 
     private func save() {

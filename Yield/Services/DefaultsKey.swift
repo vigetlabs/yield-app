@@ -54,6 +54,10 @@ enum DefaultsKey {
     /// The running timer's link to the calendar event it was started
     /// from (JSON). See `MeetingTimerLinkStore`.
     static let meetingTimerLink = "meetingTimerLink"
+    /// Meeting-start prompts already dismissed or notified, with when
+    /// (JSON), so a relaunch doesn't bring them back. See
+    /// `MeetingPromptStateStore`.
+    static let meetingPromptState = "meetingPromptState"
     static let favorites = "favorites"
     /// Cap-bounded `[normalizedTitle: (projectId, taskId, lastUsedAt)]`
     /// map used to pre-fill the new-timer form when a calendar event

@@ -923,6 +923,7 @@ final class TimeComparisonViewModel {
     init() {
         Self.migrateLegacyHarvestTokenIfNeeded()
         reloadDefaults()
+        restoreMeetingPromptState()
         // Re-mirror on every UserDefaults write. The handler guards
         // each property against no-op writes so identical values
         // don't fire spurious `@Observable` notifications, even
@@ -2161,20 +2162,50 @@ final class TimeComparisonViewModel {
     /// already being timed).
     private(set) var activeMeetingPrompt: CalendarEvent? = nil
 
-    /// Events dismissed from the bar this session (the × button) —
-    /// dismiss means dismissed, the same event never re-prompts.
-    /// Session-scoped by design: Google event ids are per-instance,
+    /// Events dismissed from the bar (the × button, or acted on through
+    /// the form), with when — dismiss means dismissed, the same event
+    /// never re-prompts, a relaunch included. Kept for a day by
+    /// `meetingPromptStateStore`: Google event ids are per-instance,
     /// so tomorrow's standup is a different id anyway.
-    private var meetingPromptDismissedIds: Set<String> = []
+    @ObservationIgnored private var meetingPromptDismissedIds: [String: Date] = [:] {
+        didSet { saveMeetingPromptState() }
+    }
 
-    /// Events whose start notification already fired — once per event.
-    private var meetingPromptNotifiedIds: Set<String> = []
+    /// Events whose start notification already fired — once per event,
+    /// a relaunch included.
+    @ObservationIgnored private var meetingPromptNotifiedIds: [String: Date] = [:] {
+        didSet { saveMeetingPromptState() }
+    }
 
     /// Store seams for the prompt engine. Production uses the shared
     /// singletons; tests inject non-persisted instances so exercising
     /// mute/memory rules can't write into the user's real UserDefaults.
     @ObservationIgnored var meetingHistoryStore: MeetingHistoryStore = .shared
     @ObservationIgnored var mutedMeetingsStore: MutedMeetingsStore = .shared
+    /// Where the prompt's dismissals and notifications are kept between
+    /// launches. The shared store keeps nothing under XCTest.
+    @ObservationIgnored var meetingPromptStateStore: MeetingPromptStateStore = .shared
+    @ObservationIgnored private var isRestoringMeetingPromptState = false
+
+    /// Pick the prompt's saved dismissals and notifications back up.
+    /// Called from `init`; internal so tests can call it after swapping
+    /// in a scratch store.
+    @MainActor
+    func restoreMeetingPromptState(now: Date = Date()) {
+        let state = meetingPromptStateStore.load(now: now)
+        isRestoringMeetingPromptState = true
+        meetingPromptDismissedIds = state.dismissed
+        meetingPromptNotifiedIds = state.notified
+        isRestoringMeetingPromptState = false
+    }
+
+    private func saveMeetingPromptState() {
+        guard !isRestoringMeetingPromptState else { return }
+        meetingPromptStateStore.save(.init(
+            dismissed: meetingPromptDismissedIds,
+            notified: meetingPromptNotifiedIds
+        ))
+    }
 
     /// How long after its start an event keeps prompting. Past this,
     /// a prompt is more likely noise than help — Move Time covers the
@@ -2216,9 +2247,9 @@ final class TimeComparisonViewModel {
         // then, re-check at the start itself instead of on the next
         // 30s tick. If the user acts on the bar first, the event stops
         // being eligible and no banner is sent.
-        guard let candidate, !meetingPromptNotifiedIds.contains(candidate.id) else { return }
+        guard let candidate, meetingPromptNotifiedIds[candidate.id] == nil else { return }
         if now >= candidate.start {
-            meetingPromptNotifiedIds.insert(candidate.id)
+            meetingPromptNotifiedIds[candidate.id] = now
             sendMeetingStartNotification(for: candidate)
         } else {
             scheduleMeetingStartCheck(at: candidate.start)
@@ -2271,7 +2302,7 @@ final class TimeComparisonViewModel {
         let windowStart = event.start.addingTimeInterval(-Self.meetingPromptWindowBeforeStart)
         let windowEnd = min(event.end, event.start.addingTimeInterval(Self.meetingPromptWindowAfterStart))
         guard now >= windowStart, now < windowEnd else { return false }
-        guard !meetingPromptDismissedIds.contains(event.id) else { return false }
+        guard meetingPromptDismissedIds[event.id] == nil else { return false }
         guard !mutedMeetingsStore.isMuted(title: event.summary) else { return false }
 
         guard calendarSourceForCurrentTimer?.eventId != event.id else { return false }
@@ -2361,7 +2392,7 @@ final class TimeComparisonViewModel {
     @MainActor
     func dismissMeetingPrompt() {
         guard let event = activeMeetingPrompt else { return }
-        meetingPromptDismissedIds.insert(event.id)
+        meetingPromptDismissedIds[event.id] = Date()
         activeMeetingPrompt = nil
     }
 
@@ -2371,7 +2402,7 @@ final class TimeComparisonViewModel {
     /// leaves the prompt alone, so the bar is still there on return.
     @MainActor
     func finalizeMeetingPromptAction(for event: CalendarEvent) {
-        meetingPromptDismissedIds.insert(event.id)
+        meetingPromptDismissedIds[event.id] = Date()
         if activeMeetingPrompt?.id == event.id {
             activeMeetingPrompt = nil
         }

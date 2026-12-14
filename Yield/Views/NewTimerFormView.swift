@@ -732,6 +732,29 @@ struct NewTimerFormView: View {
         return project.taskAssignments.contains { $0.task.id == memory.taskId }
     }
 
+    /// Remember the meeting's project and task for next time, under the
+    /// meeting's own title — the key every lookup uses. It used to be
+    /// saved under the form's notes, so editing them before saving
+    /// filed the choice where the next prompt for that meeting would
+    /// never look.
+    private func rememberMeeting(projectId: Int, taskId: Int) {
+        MeetingHistoryStore.shared.record(
+            notes: Self.meetingMemoryKey(event: sourcedCalendarEvent, notes: notes),
+            projectId: projectId,
+            taskId: taskId
+        )
+    }
+
+    /// The title a meeting-sourced save is remembered under: the
+    /// event's title, or the notes for an untitled event.
+    static func meetingMemoryKey(event: CalendarEvent?, notes: String) -> String {
+        if let summary = event?.summary,
+           !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return summary
+        }
+        return notes
+    }
+
     // MARK: - Favorites Menu
 
     /// One row of the Favorites menu, resolved against `allProjects`.
@@ -1052,7 +1075,7 @@ struct NewTimerFormView: View {
         let notesToSend = notes.isEmpty ? nil : notes
         FavoritesStore.shared.markUsed(projectId: projectId, taskId: taskId)
         if sourcedFromCalendarPicker {
-            MeetingHistoryStore.shared.record(notes: notes, projectId: projectId, taskId: taskId)
+            rememberMeeting(projectId: projectId, taskId: taskId)
         }
         if let event = sourcedCalendarEvent {
             viewModel.finalizeMeetingPromptAction(for: event)
@@ -1077,7 +1100,7 @@ struct NewTimerFormView: View {
         let date = spentDateString
         FavoritesStore.shared.markUsed(projectId: projectId, taskId: taskId)
         if sourcedFromCalendarPicker {
-            MeetingHistoryStore.shared.record(notes: notes, projectId: projectId, taskId: taskId)
+            rememberMeeting(projectId: projectId, taskId: taskId)
         }
         if let event = sourcedCalendarEvent {
             viewModel.finalizeMeetingPromptAction(for: event)
@@ -1102,7 +1125,7 @@ struct NewTimerFormView: View {
 
         FavoritesStore.shared.markUsed(projectId: projectId, taskId: taskId)
         if sourcedFromCalendarPicker {
-            MeetingHistoryStore.shared.record(notes: notes, projectId: projectId, taskId: taskId)
+            rememberMeeting(projectId: projectId, taskId: taskId)
         }
         if let event = sourcedCalendarEvent {
             viewModel.finalizeMeetingPromptAction(for: event)
@@ -1138,7 +1161,7 @@ struct NewTimerFormView: View {
         // train the title → (project, task) memory like the other
         // calendar-sourced saves.
         if sourcedFromCalendarPicker {
-            MeetingHistoryStore.shared.record(notes: notes, projectId: projectId, taskId: taskId)
+            rememberMeeting(projectId: projectId, taskId: taskId)
         }
         if let event = sourcedCalendarEvent {
             viewModel.finalizeMeetingPromptAction(for: event)
@@ -1169,7 +1192,7 @@ struct NewTimerFormView: View {
               let taskId = selectedTaskId else { return }
         let notesToSend = notes.isEmpty ? nil : notes
         FavoritesStore.shared.markUsed(projectId: projectId, taskId: taskId)
-        MeetingHistoryStore.shared.record(notes: notes, projectId: projectId, taskId: taskId)
+        rememberMeeting(projectId: projectId, taskId: taskId)
         viewModel.finalizeMeetingPromptAction(for: event)
         // Before the notes change, as the prompt's own path does: the
         // previous meeting's link must not judge itself overrun while
@@ -1351,7 +1374,7 @@ struct NewTimerFormView: View {
                             // trains the meeting memory and arms the
                             // banner indicator + post-meeting reminder.
                             if sourcedFromCalendarPicker, let projectId = selectedProjectId, let taskId = selectedTaskId {
-                                MeetingHistoryStore.shared.record(notes: notes, projectId: projectId, taskId: taskId)
+                                rememberMeeting(projectId: projectId, taskId: taskId)
                             }
                             if let event = sourcedCalendarEvent {
                                 viewModel.finalizeMeetingPromptAction(for: event)
