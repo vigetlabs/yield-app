@@ -32,10 +32,19 @@ final class MenuPopupWindow: NSObject, NSWindowDelegate {
             return
         }
 
+        // The window follows the content's height itself, a pass later,
+        // rather than letting the hosting controller resize it: SwiftUI
+        // resizes the window from inside its own layout, animating, and
+        // with the new-timer form sliding in that re-entered layout until
+        // the main thread ran out of stack (1.11.2, opened from Notchbar).
         let content = MenuBarPanelContent(viewModel: viewModel)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
+                self?.contentSizeChanged(size)
+            }
         let host = NSHostingController(rootView: content)
-        host.sizingOptions = .preferredContentSize
+        host.sizingOptions = []
 
         let panel = MenuPopupPanel(
             contentRect: NSRect(x: 0, y: 0, width: YieldDimensions.panelWidth, height: 420),
@@ -113,6 +122,18 @@ final class MenuPopupWindow: NSObject, NSWindowDelegate {
         placing = true
         defer { placing = false }
         panel.setFrame(frame, display: false)
+    }
+
+    /// Resizes the panel to the content outside the layout pass that
+    /// measured it. `place` then re-hangs it from the anchor.
+    private func contentSizeChanged(_ size: CGSize) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window, size.width > 0, size.height > 0 else { return }
+            let target = NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+            guard window.contentRect(forFrameRect: window.frame).size != target else { return }
+            window.setContentSize(target)
+            self.place(window)
+        }
     }
 
     func windowDidResize(_ notification: Notification) {
