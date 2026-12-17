@@ -916,6 +916,9 @@ final class TimeComparisonViewModel {
         DateHelpers.dailyHours(fromWeekly: weeklyHoursTarget)
     }
 
+    /// Hours logged today, the running timer's included.
+    var hoursToday: Double { totalTodayLogged + elapsedOffset }
+
     /// What the menu bar label shows. User-configurable in Settings.
     /// Mirrored from UserDefaults into observable stored state for the
     /// same reactivity reason as `weeklyHoursTarget`.

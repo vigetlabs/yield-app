@@ -71,6 +71,42 @@ enum NotchbarBridge {
             var url: String
         }
         var ttl: TimeInterval
+        /// What's going on, for Ohm, Notchbar's desktop pet. Not shown in the notch.
+        var activity: [Activity]?
+
+        struct Activity: Encodable {
+            var id: String
+            /// `ambient` while a timer runs, `succeeded` when the day's hours are reached.
+            var state: String
+            var kind: String
+            var title: String
+            var url = WidgetLink.open.absoluteString
+        }
+    }
+
+    /// The last reading of today's hours, to notice the target being passed.
+    private static var lastReading: (day: Date, reached: Bool)?
+    /// When today's target was passed. Announced for a while, so Notchbar is sure to see it.
+    private static var goalReached: Date?
+    private static let goalShownFor: TimeInterval = 600
+
+    /// Notes the day's target being passed: only when seen under it earlier the same day, so a launch
+    /// with the hours already in says nothing.
+    private static func noteGoal(hours: Double, target: Double, now: Date) {
+        let day = Calendar.current.startOfDay(for: now), reached = hours >= target
+        if reached, let lastReading, lastReading.day == day, !lastReading.reached { goalReached = now }
+        lastReading = (day, reached)
+    }
+
+    private static func activity(tracking: String?, now: Date) -> [Payload.Activity]? {
+        var list: [Payload.Activity] = []
+        if let tracking { list.append(.init(id: "tracking", state: "ambient", kind: "track", title: tracking)) }
+        if let goalReached, now.timeIntervalSince(goalReached) < goalShownFor {
+            // One id a day, so correcting an entry and passing the target again isn't celebrated twice.
+            let day = DateHelpers.dateFormatter.string(from: goalReached)
+            list.append(.init(id: "goal-\(day)", state: "succeeded", kind: "goal", title: "Today's hours are in"))
+        }
+        return list.isEmpty ? nil : list
     }
 
     /// Where Notchbar looks for items. A variable so tests can point
@@ -111,6 +147,7 @@ enum NotchbarBridge {
         // an unchanged readout inside `ttl`.
         let text = viewModel.menuBarLabel
         _ = viewModel.menuBarMeetingStatus
+        let hoursToday = viewModel.hoursToday, target = viewModel.dailyHoursTarget
 
         // Who the time is going to, as the banner names it. Nothing
         // here moves with the clock.
@@ -137,10 +174,12 @@ enum NotchbarBridge {
         // Signed out, or nothing loaded yet: the menu bar has no text
         // either.
         guard !text.isEmpty else { return remove() }
+        noteGoal(hours: hoursToday, target: target, now: now)
         let payload = Payload(alert: lastAlert, bundleId: Bundle.main.bundleIdentifier, text: text,
                               detail: detail.joined(separator: " · "),
                               live: viewModel.trackingProject != nil,
-                              symbol: symbol, actions: actions, ttl: ttl)
+                              symbol: symbol, actions: actions, ttl: ttl,
+                              activity: activity(tracking: viewModel.trackingProject?.qualifiedName, now: now))
         // Sorted, so the same readout is the same bytes: without it the keys come out in a
         // different order from one encode to the next, and every call looks like a change.
         let encoder = JSONEncoder()
@@ -163,6 +202,8 @@ enum NotchbarBridge {
     /// straight away.
     static func remove() {
         lastWritten = nil
+        lastReading = nil
+        goalReached = nil
         guard let folder else { return }
         try? FileManager.default.removeItem(at: folder.appending(path: fileName))
     }

@@ -125,6 +125,55 @@ final class NotchbarBridgeTests: XCTestCase {
         XCTAssertEqual(try published()["live"] as? Bool, false)
     }
 
+    // MARK: - For Ohm
+
+    private func activity() throws -> [[String: Any]] { try published()["activity"] as? [[String: Any]] ?? [] }
+
+    /// Midday, so adding minutes stays in the same day.
+    private var noon: Date { Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())! }
+
+    func test_runningTimer_isBackgroundWorkForOhm() throws {
+        try installNotchbar()
+        NotchbarBridge.publish(loadedVM(tracking: true), now: noon)
+
+        let entry = try XCTUnwrap(activity().first)
+        XCTAssertEqual(entry["state"] as? String, "ambient")
+        XCTAssertEqual(entry["kind"] as? String, "track")
+        XCTAssertEqual(entry["title"] as? String, "Client — Website")
+    }
+
+    func test_noTimer_saysNothingToOhm() throws {
+        try installNotchbar()
+        NotchbarBridge.publish(loadedVM(), now: noon)
+
+        XCTAssertNil(try published()["activity"])
+    }
+
+    func test_passingTheDaysTarget_isAnnouncedForAWhile() throws {
+        try installNotchbar()
+        let vm = loadedVM(tracking: true)
+        vm._setStateForTesting(elapsedOffset: vm.dailyHoursTarget - 0.1)
+        NotchbarBridge.publish(vm, now: noon)
+        XCTAssertFalse(try activity().contains { $0["kind"] as? String == "goal" })
+
+        vm._setStateForTesting(elapsedOffset: vm.dailyHoursTarget)
+        NotchbarBridge.publish(vm, now: noon.addingTimeInterval(360))
+        let goal = try XCTUnwrap(activity().first { $0["kind"] as? String == "goal" })
+        XCTAssertEqual(goal["state"] as? String, "succeeded")
+
+        NotchbarBridge.publish(vm, now: noon.addingTimeInterval(360 + 601))
+        XCTAssertFalse(try activity().contains { $0["kind"] as? String == "goal" })
+    }
+
+    func test_launchingWithTheHoursAlreadyIn_isNotAnnounced() throws {
+        try installNotchbar()
+        let vm = loadedVM(tracking: true)
+        vm._setStateForTesting(elapsedOffset: vm.dailyHoursTarget + 1)
+        NotchbarBridge.publish(vm, now: noon)
+
+        XCTAssertFalse(try activity().contains { $0["kind"] as? String == "goal" })
+    }
+
     // MARK: - No readout
 
     func test_nothingLoaded_removesTheFile() throws {
