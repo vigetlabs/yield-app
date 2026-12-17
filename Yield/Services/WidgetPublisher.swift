@@ -31,9 +31,11 @@ final class WidgetPublisher {
 
     private func observe() {
         let state = withObservationTracking {
-            Self.state(of: viewModel, theme: ThemeStore.shared.theme,
-                       highContrast: ContrastStore.shared.isHigh,
-                       differentiateWithoutColor: DifferentiateWithoutColorStore.shared.isOn)
+            viewModel.updateGate.readingLive {
+                Self.state(of: viewModel, theme: ThemeStore.shared.theme,
+                           highContrast: ContrastStore.shared.isHigh,
+                           differentiateWithoutColor: DifferentiateWithoutColorStore.shared.isOn)
+            }
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }

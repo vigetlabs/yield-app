@@ -594,6 +594,8 @@ struct TimerBannerView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { break }
+                // The closed panel stays alive: don't blink unseen.
+                guard PanelUpdateGate.isAnyWindowVisible() else { continue }
                 colonOn.toggle()
             }
         }

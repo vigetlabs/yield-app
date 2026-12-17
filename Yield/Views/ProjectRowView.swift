@@ -651,12 +651,16 @@ struct SegmentedProgressBarView: View {
         let isToday: Bool
     }
 
+    private static let spokenDayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE"
+        return f
+    }()
+
     /// "Monday, no time. Tuesday, 1 hour 55 minutes, 1 hour over…"
     private var accessibilitySummary: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEE"
-        return cells.map { cell in
-            let day = DateHelpers.dateFormatter.date(from: cell.id).map { formatter.string(from: $0) } ?? cell.label
+        cells.map { cell in
+            let day = DateHelpers.dateFormatter.date(from: cell.id).map { Self.spokenDayFormatter.string(from: $0) } ?? cell.label
             var text = "\(day), \(cell.actualHours.spokenDuration)"
             if cell.overHours > 0 { text += ", \(cell.overHours.spokenDuration) over booking" }
             return text

@@ -11,6 +11,13 @@ final class TimeComparisonViewModel {
     // `[weak self]` so they don't keep the instance alive. The system
     // reclaims them at process termination.
 
+    /// Stands in for the registrar `@Observable` would declare, so the
+    /// closed panel isn't laid out again for every change. Anything that
+    /// shows this model's figures without a window (the menu bar item,
+    /// the widgets) must read them inside `updateGate.readingLive`.
+    @ObservationIgnored private let _$observationRegistrar = PanelUpdateGate()
+    var updateGate: PanelUpdateGate { _$observationRegistrar }
+
     private(set) var projectStatuses: [ProjectStatus] = []
     private(set) var totalLogged: Double = 0
     private(set) var totalBooked: Double = 0
@@ -664,11 +671,11 @@ final class TimeComparisonViewModel {
     /// 7 day-segments instead of 5 — week-wide, so every project's bar
     /// keeps the same grid regardless of which one worked the weekend.
     var displayedWeekHasWeekendActivity: Bool {
-        displayedStatuses.contains { status in
-            status.timeEntries.contains { entry in
-                guard let date = DateHelpers.dateFormatter.date(from: entry.date) else { return false }
-                return Calendar.current.isDateInWeekend(date)
-            }
+        // Each date once: a week has seven at most, however many entries.
+        let dates = Set(displayedStatuses.lazy.flatMap(\.timeEntries).map(\.date))
+        return dates.contains { string in
+            guard let date = DateHelpers.dateFormatter.date(from: string) else { return false }
+            return Calendar.current.isDateInWeekend(date)
         }
     }
 

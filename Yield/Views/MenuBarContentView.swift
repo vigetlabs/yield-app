@@ -348,10 +348,11 @@ struct MenuBarContentView: View {
         } else {
             // Grouped layout: one section header per client, then
             // its projects. Grouping preserves the view model's order.
+            let hasWeekend = viewModel.displayedWeekHasWeekendActivity
             ForEach(ProjectGrouping.grouped(statuses)) { group in
                 ClientSectionHeader(client: group.client)
                 ForEach(group.projects) { project in
-                    projectRow(for: project)
+                    projectRow(for: project, weekHasWeekendActivity: hasWeekend)
                         .separatorInset(project.id != group.projects.last?.id)
                 }
             }
@@ -359,7 +360,7 @@ struct MenuBarContentView: View {
     }
 
     /// A past week's row: read-only, no actions.
-    private func pastWeekRow(for project: ProjectStatus, weekStart: Date?) -> ProjectRowView {
+    private func pastWeekRow(for project: ProjectStatus, weekStart: Date?, weekHasWeekendActivity: Bool) -> ProjectRowView {
         ProjectRowView(
             project: project,
             effectiveLoggedHours: project.loggedHours,
@@ -367,13 +368,13 @@ struct MenuBarContentView: View {
             isHarvestDown: viewModel.isHarvestDown,
             isReadOnly: true,
             weekStart: weekStart,
-            weekHasWeekendActivity: viewModel.displayedWeekHasWeekendActivity
+            weekHasWeekendActivity: weekHasWeekendActivity
         )
     }
 
     /// One row of the current-week list. These closures are the row's
     /// entire action surface.
-    private func projectRow(for project: ProjectStatus) -> ProjectRowView {
+    private func projectRow(for project: ProjectStatus, weekHasWeekendActivity: Bool) -> ProjectRowView {
         ProjectRowView(
             project: project,
             effectiveLoggedHours: viewModel.effectiveLoggedHours(for: project),
@@ -429,7 +430,7 @@ struct MenuBarContentView: View {
             onResumeToday: { entryId in
                 Task { await viewModel.toggleEntryTimer(entryId: entryId, isRunning: false) }
             },
-            weekHasWeekendActivity: viewModel.displayedWeekHasWeekendActivity
+            weekHasWeekendActivity: weekHasWeekendActivity
         )
     }
 
@@ -538,6 +539,7 @@ struct MenuBarContentView: View {
                 .padding(.vertical, 16)
         } else {
             let weekStart = viewModel.weekSnapshots[viewModel.weekOffset]?.weekStart
+            let hasWeekend = viewModel.displayedWeekHasWeekendActivity
             // Past and future weeks are grouped under client bands,
             // like the current one.
             ForEach(ProjectGrouping.grouped(viewModel.displayedFilteredStatuses)) { group in
@@ -546,7 +548,7 @@ struct MenuBarContentView: View {
                     if viewModel.weekOffset > 0 {
                         LookAheadRowView(project: project, insetRule: project.id != group.projects.last?.id)
                     } else {
-                        pastWeekRow(for: project, weekStart: weekStart)
+                        pastWeekRow(for: project, weekStart: weekStart, weekHasWeekendActivity: hasWeekend)
                             .separatorInset(project.id != group.projects.last?.id)
                     }
                 }

@@ -45,6 +45,7 @@ Yield/
 ## Key Behaviors
 
 - **Auto-refresh**: soft refresh (today's Harvest entries + the running timer, two calls) every 30 seconds; full Harvest + Forecast refresh only at launch, on day rollover, and after the user's own timer actions. A separate local ticker advances the running timer's display once a minute between refreshes
+- **Closed panel**: a MenuBarExtra's panel stays alive when closed, so `PanelUpdateGate` (the view model's observation registrar) holds changes back from the views while no Yield window is visible and delivers them as one appears. Anything that shows the view model's figures without a window (the menu bar item, `WidgetPublisher`, `NotchbarBridge`) must read them inside `updateGate.readingLive { }`, or it stops updating while the panel is closed
 - **Timer control**: start/stop/restart Harvest timers; creates new time entry if none exists for today
 - **Project sorting**: tracking projects first → most recently tracked → alphabetical
 - **Status thresholds**: ±10% of booked hours (min 0.5h) determines on-track/under/over

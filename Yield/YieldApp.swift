@@ -51,7 +51,7 @@ final class AppState {
     /// the way `WidgetPublisher.observe` does for the widgets.
     private func publishToNotchbar() {
         withObservationTracking {
-            NotchbarBridge.publish(viewModel)
+            viewModel.updateGate.readingLive { NotchbarBridge.publish(viewModel) }
         } onChange: { [weak self] in
             Task { @MainActor in self?.publishToNotchbar() }
         }
@@ -133,6 +133,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
         // user's selection takes effect without restarting.
         let raw = UserDefaults.standard.string(forKey: DefaultsKey.appearanceMode) ?? AppearanceMode.default.rawValue
         Self.applyAppearance(raw)
+
+        // Bring a window up to date as it appears, before it's drawn (see
+        // `PanelUpdateGate`). No queue, so this runs as it's posted.
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated { AppState.shared.viewModel.updateGate.deliverPending() }
+            }
+        }
 
         // Refresh whenever the MenuBarExtra panel opens, so state reflects
         // any changes made outside the app (e.g. starting a timer in Harvest).
@@ -253,14 +261,16 @@ struct YieldApp: App {
             // directly. Reading `menuBarTooltip` here makes the label
             // closure depend on it, so it re-runs whenever the tooltip
             // text changes — which is when we update the button.
-            let tooltip = viewModel.menuBarTooltip ?? ""
-            Self.applyStatusItemTooltip(tooltip)
-            return Image(nsImage: composedMenuBarImage(
-                label: viewModel.menuBarLabel,
-                icon: viewModel.menuBarIcon,
-                mode: mode,
-                style: style
-            ))
+            return viewModel.updateGate.readingLive {
+                let tooltip = viewModel.menuBarTooltip ?? ""
+                Self.applyStatusItemTooltip(tooltip)
+                return Image(nsImage: composedMenuBarImage(
+                    label: viewModel.menuBarLabel,
+                    icon: viewModel.menuBarIcon,
+                    mode: mode,
+                    style: style
+                ))
+            }
         }
         .menuBarExtraStyle(.window)
 
