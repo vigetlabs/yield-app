@@ -125,14 +125,14 @@ final class NotchbarBridgeTests: XCTestCase {
         XCTAssertEqual(try published()["live"] as? Bool, false)
     }
 
-    // MARK: - For Ohm
+    // MARK: - Activity
 
     private func activity() throws -> [[String: Any]] { try published()["activity"] as? [[String: Any]] ?? [] }
 
     /// Midday, so adding minutes stays in the same day.
     private var noon: Date { Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())! }
 
-    func test_runningTimer_isBackgroundWorkForOhm() throws {
+    func test_runningTimer_isPublishedAsBackgroundWork() throws {
         try installNotchbar()
         NotchbarBridge.publish(loadedVM(tracking: true), now: noon)
 
@@ -142,7 +142,7 @@ final class NotchbarBridgeTests: XCTestCase {
         XCTAssertEqual(entry["title"] as? String, "Client — Website")
     }
 
-    func test_noTimer_saysNothingToOhm() throws {
+    func test_noTimer_publishesNoActivity() throws {
         try installNotchbar()
         NotchbarBridge.publish(loadedVM(), now: noon)
 

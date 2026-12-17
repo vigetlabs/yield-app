@@ -71,7 +71,7 @@ enum NotchbarBridge {
             var url: String
         }
         var ttl: TimeInterval
-        /// What's going on, for Ohm, Notchbar's desktop pet. Not shown in the notch.
+        /// What's going on, beyond the readout. Not shown in the notch.
         var activity: [Activity]?
 
         struct Activity: Encodable {
