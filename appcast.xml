@@ -3,6 +3,26 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.11.3</title>
+      <sparkle:version>78</sparkle:version>
+      <sparkle:shortVersionString>1.11.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Lighter in the background.</strong> With a timer running and the panel closed, Yield now uses about half the CPU it did. It no longer redraws the project list when nobody can see it.</li>
+          <li><strong>Meeting prompts stay dismissed.</strong> Quitting or updating Yield in the middle of a meeting no longer brings back a prompt or notification you've already dealt with.</li>
+          <li><strong>Remembers the right project for a meeting.</strong> Editing the notes before starting a meeting's timer no longer makes Yield forget which project and task you picked for next time.</li>
+          <li><strong>Fixed crashes when opening Yield from Notchbar.</strong> Starting a meeting's timer, or a new one, from the panel Notchbar opens could crash the app.</li>
+          <li><strong>Steadier beside the notch.</strong> Notchbar now shows the same label as your menu bar, updated once a minute, instead of a clock counting seconds.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.11.3/Yield-1.11.3.zip"
+        sparkle:edSignature="XE69nuTZUZGGIfJa+DlinkaZegrsrmua1czjD0rjf7YSOYwrhVbB9I3jk95yGLrGt2KSF5Lcn8YjvA/aDtaRAw=="
+        length="4967512"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.11.2</title>
       <sparkle:version>77</sparkle:version>
       <sparkle:shortVersionString>1.11.2</sparkle:shortVersionString>
