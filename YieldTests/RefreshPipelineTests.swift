@@ -538,6 +538,38 @@ final class RefreshPipelineTests: XCTestCase {
         return snapshot.statuses.first { $0.id == "forecast-\(forecastId)" }
     }
 
+    /// A future week can already be submitted when its time was logged
+    /// ahead (holidays): the days lock, but the week still shows
+    /// bookings, not that logged time.
+    func test_lookAhead_locksSubmittedDays_withoutShowingLoggedTime() {
+        let bounds = DateHelpers.weekBounds(offset: 1)
+        let days = DateHelpers.weekDays(starting: bounds.start).map(\.str)
+        let entries = days.prefix(5).enumerated().map { i, day in
+            HarvestTimeEntry(
+                id: i + 1, hours: 8, spentDate: day, isRunning: false,
+                updatedAt: "2026-12-24T00:00:00Z", notes: nil, isLocked: nil,
+                approvalStatus: "submitted", timerStartedAt: nil,
+                project: HarvestProjectRef(id: 900, name: "PTO", code: nil),
+                client: nil, task: nil, taskAssignment: nil
+            )
+        }
+        let snapshot = TimeComparisonViewModel.buildSnapshot(
+            offset: 1,
+            weekBounds: bounds,
+            entries: entries,
+            assignments: [assignment(id: 1, projectId: 20, weekBounds: bounds)],
+            projects: [forecastProject(id: 20, name: "Future", harvestId: 900)],
+            clients: [],
+            fallbackTimeOffProjectId: nil,
+            fullDayHours: 8,
+            assignedHarvestProjectIds: nil
+        )
+        XCTAssertEqual(snapshot.dailyHours.filter(\.isLocked).map(\.id), days)
+        XCTAssertEqual(snapshot.statuses.map(\.id), ["forecast-20"])
+        XCTAssertEqual(snapshot.statuses.first?.loggedHours, 0)
+        XCTAssertEqual(snapshot.statuses.first?.timeEntries.count, 0)
+    }
+
     func test_lookAhead_flagsUnassigned_forFutureWeek() {
         // Booked on harvest project 600 next week, but the user is only a
         // member of 500 — flag it even though there's no logged time yet.

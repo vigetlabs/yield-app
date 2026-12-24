@@ -4058,9 +4058,13 @@ final class TimeComparisonViewModel {
         do {
             // Fan out prerequisite lookups so cold-cache fetches don't
             // serialize: person + (optionally) /projects + /clients for
-            // Forecast, and the Harvest user lookup for past weeks. The
-            // person and user IDs are account-stable, so cached values are
-            // used when available.
+            // Forecast, and the Harvest user lookup. The person and user
+            // IDs are account-stable, so cached values are used when
+            // available.
+            //
+            // A future week needs Harvest only for its lock icons (time
+            // logged ahead, such as holidays, can already be submitted),
+            // so there a Harvest failure costs the locks, not the week.
             // Explicit @MainActor on the async let closures because
             // they touch MainActor-isolated cache state. Network
             // awaits inside still release the actor, so the four
@@ -4080,11 +4084,15 @@ final class TimeComparisonViewModel {
                 return try await forecastService.getClients()
             }()
             async let harvestUserId: Int? = { @MainActor in
-                guard offset < 0 else { return nil }
                 if let id = cachedHarvestUserId { return id }
-                let user = try await harvestService.getCurrentUser()
-                cachedHarvestUserId = user.id
-                return user.id
+                do {
+                    let user = try await harvestService.getCurrentUser()
+                    cachedHarvestUserId = user.id
+                    return user.id
+                } catch {
+                    if offset > 0 { return nil }
+                    throw error
+                }
             }()
 
             let resolvedPersonId = try await personId
@@ -4107,11 +4115,16 @@ final class TimeComparisonViewModel {
             )
             async let entries: [HarvestTimeEntry] = {
                 guard let uid = resolvedHarvestUserId else { return [] }
-                return try await harvestService.getTimeEntries(
-                    userId: uid,
-                    from: startStr,
-                    to: endStr
-                )
+                do {
+                    return try await harvestService.getTimeEntries(
+                        userId: uid,
+                        from: startStr,
+                        to: endStr
+                    )
+                } catch {
+                    if offset > 0 { return [] }
+                    throw error
+                }
             }()
 
             let resolvedAssignments = try await personalAssignments + (try await everyoneAssignments)
@@ -4191,12 +4204,15 @@ final class TimeComparisonViewModel {
             timeOffProjectId: timeOffProjectId
         )
 
-        // Aggregate logged hours by Harvest project ID (empty for future weeks)
+        // Aggregate logged hours by Harvest project ID. A future week
+        // shows what's booked, not what's logged, so its entries (time
+        // logged ahead, such as holidays) count only toward the day
+        // locks below.
         var loggedByHarvestProject: [Int: Double] = [:]
         var harvestProjectNames: [Int: String] = [:]
         var harvestClientNames: [Int: String] = [:]
         var entriesByHarvestProject: [Int: [HarvestTimeEntry]] = [:]
-        for entry in entries {
+        for entry in offset > 0 ? [] : entries {
             entriesByHarvestProject[entry.project.id, default: []].append(entry)
             loggedByHarvestProject[entry.project.id, default: 0] += entry.hours
             harvestProjectNames[entry.project.id] = entry.project.name
