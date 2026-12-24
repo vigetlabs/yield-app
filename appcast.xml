@@ -3,6 +3,22 @@
   <channel>
     <title>Yield Updates</title>
     <item>
+      <title>Version 1.11.4</title>
+      <sparkle:version>79</sparkle:version>
+      <sparkle:shortVersionString>1.11.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li><strong>Yield can now see the future.</strong> Well, next week's locks. If you've already submitted time in a week that hasn't happened yet (holidays, PTO), those days now show their lock when you look ahead, the same as this week's do. No crystal ball required.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/vigetlabs/yield-app/releases/download/v1.11.4/Yield-1.11.4.zip"
+        sparkle:edSignature="JU+gSnZFUJEvcr191xJie1ua4kUxxrRw9O12WCb3RfFec16wBrmFKZgWfi83jlU6ntB6MkQdFdNlM3PbsCsHBQ=="
+        length="4967678"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 1.11.3</title>
       <sparkle:version>78</sparkle:version>
       <sparkle:shortVersionString>1.11.3</sparkle:shortVersionString>
