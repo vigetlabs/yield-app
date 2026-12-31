@@ -12,8 +12,16 @@ Run the full unit-test suite for the Yield macOS app.
 Execute:
 
 ```bash
-xcodebuild test -project Yield.xcodeproj -scheme Yield -configuration Debug -destination 'platform=macOS'
+xcodegen generate >/dev/null && mkdir -p build/logs && xcodebuild test -project Yield.xcodeproj -scheme Yield -configuration Debug -destination 'platform=macOS' -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1; echo "exit $?"; grep -E "Executed [0-9]+ tests|\.swift:[0-9]+:[0-9]*:? ?error|: error: -\[" build/logs/test.log | sort -u | tail -30
 ```
+
+This is the same invocation `scripts/release.sh` uses, so a pass here means the release's test step will pass:
+
+- `xcodegen generate` first, so a test file added since the project was last generated is in the run.
+- `CODE_SIGNING_ALLOWED=NO`: the tests are pure logic, and signing only adds a keychain dependency that fails intermittently.
+- `-derivedDataPath build/derived`: stale global DerivedData has broken the test step before.
+
+The full output goes to `build/logs/test.log`; the command prints the exit status, the test count and any errors.
 
 Set the bash timeout to **300000ms (5 minutes)** — the build step plus full test run typically completes well under a minute, but the first build after a clean can take longer.
 

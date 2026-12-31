@@ -132,7 +132,7 @@ struct MenuBarContentView: View {
                             showSettings = false
                         }
                     }
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(YieldMotion.transition(.move(edge: .trailing).combined(with: .opacity)))
                 } else if showNewTimerForm || editingEntry != nil || viewModel.pendingIdleMove != nil || viewModel.pendingTimerMove != nil {
                     NewTimerFormView(
                         viewModel: viewModel,
@@ -161,7 +161,7 @@ struct MenuBarContentView: View {
                             newTimerTargetDate = nil
                         }
                     }
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(YieldMotion.transition(.move(edge: .trailing).combined(with: .opacity)))
                 } else if !viewModel.isConfigured {
                     notConfiguredView
                         .transition(.opacity)

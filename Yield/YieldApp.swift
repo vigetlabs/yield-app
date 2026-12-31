@@ -116,22 +116,32 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
         // If the user opts to move, the moved copy launches and
         // this process terminates from inside `checkAndPrompt()`;
         // no need to gate the rest of this function on the return.
-        AppLocationCheck.checkAndPrompt()
+        // As the host of a test run, the app is only somewhere for the
+        // tests to live. It used to start in full: the 30-second refresh
+        // against Harvest with whatever sign-in it found, Sparkle's
+        // update check, and the notification permission prompt.
+        let isTestHost = RuntimeEnvironment.isRunningTests
+        if !isTestHost {
+            AppLocationCheck.checkAndPrompt()
+        }
 
         // Register defaults so @AppStorage and UserDefaults agree on initial values
+        UserDefaults.yield.register(defaults: PreferencesReset.defaults)
         UserDefaults.standard.register(defaults: PreferencesReset.defaults)
 
-        Task { @MainActor in
-            await NotificationPermission.shared.requestAndRefresh()
-        }
         DateHelpers.installTimezoneChangeObserver()
-        AppState.shared.updaterController = updaterController
-        AppState.shared.start()
+        if !isTestHost {
+            Task { @MainActor in
+                await NotificationPermission.shared.requestAndRefresh()
+            }
+            AppState.shared.updaterController = updaterController
+            AppState.shared.start()
+        }
 
         // Apply the persisted appearance choice. The App's body also
         // observes `appearanceMode` and updates this on change, so the
         // user's selection takes effect without restarting.
-        let raw = UserDefaults.standard.string(forKey: DefaultsKey.appearanceMode) ?? AppearanceMode.default.rawValue
+        let raw = UserDefaults.yield.string(forKey: DefaultsKey.appearanceMode) ?? AppearanceMode.default.rawValue
         Self.applyAppearance(raw)
 
         // Bring a window up to date as it appears, before it's drawn (see
@@ -188,6 +198,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
             object: nil,
             queue: .main
         ) { _ in
+            guard !RuntimeEnvironment.isRunningTests else { return }
             Task { @MainActor in
                 await AppState.shared.viewModel.refresh()
             }
@@ -195,6 +206,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // Not from a test run: that would take away the file the copy
+        // of Yield you're running had published.
+        guard !RuntimeEnvironment.isRunningTests else { return }
         NotchbarBridge.remove()
     }
 

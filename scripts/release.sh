@@ -124,9 +124,22 @@ Otherwise store the credential:
   xcrun notarytool store-credentials \"${NOTARY_PROFILE}\" --apple-id EMAIL --team-id ${TEAM_ID}"
   ok "Notary credential accepted"
 
-  git diff --quiet && git diff --cached --quiet \
-    || die "Working tree is dirty — commit or stash before releasing."
+  # Untracked files count: xcodegen picks up any source file under the
+  # target folders, so a stray one would be compiled into a notarized
+  # release without being in the tag. `git diff` doesn't see them.
+  # Ignored files (build/, Secrets.xcconfig) don't show here.
+  if [[ -n "$(git status --porcelain)" ]]; then
+    git status --short >&2
+    die "Working tree is dirty or has untracked files — commit, stash or remove them before releasing."
+  fi
   ok "Working tree clean"
+
+  # Releases are cut from main; a tag on another branch would ship
+  # code that main doesn't have.
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  [[ "$branch" == "main" ]] \
+    || die "On branch '${branch}' — releases are cut from main."
+  ok "On main"
 fi
 
 # ----------------------------------------------------------------- tests

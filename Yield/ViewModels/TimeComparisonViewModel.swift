@@ -629,7 +629,7 @@ final class TimeComparisonViewModel {
     ) {
         if RuntimeEnvironment.isRunningTests { return }
         // Respect the user's preference (registered default: true).
-        guard UserDefaults.standard.bool(forKey: DefaultsKey.timerChangeHUDEnabled) else { return }
+        guard UserDefaults.yield.bool(forKey: DefaultsKey.timerChangeHUDEnabled) else { return }
         // Suppressed while the panel is open — the user is already
         // looking at the timer state, the announcement would be noise.
         guard !AppState.shared.isPanelOpen else { return }
@@ -873,8 +873,8 @@ final class TimeComparisonViewModel {
     /// Persisted to UserDefaults so even the first refresh after relaunch
     /// can skip the unfiltered-query cold-start penalty.
     private var cachedTimeOffProjectId: Int? {
-        get { UserDefaults.standard.object(forKey: DefaultsKey.forecastTimeOffProjectId) as? Int }
-        set { UserDefaults.standard.set(newValue, forKey: DefaultsKey.forecastTimeOffProjectId) }
+        get { UserDefaults.yield.object(forKey: DefaultsKey.forecastTimeOffProjectId) as? Int }
+        set { UserDefaults.yield.set(newValue, forKey: DefaultsKey.forecastTimeOffProjectId) }
     }
     private var cachedHarvestUserId: Int?
     private var cachedForecastPersonId: Int?
@@ -898,14 +898,14 @@ final class TimeComparisonViewModel {
     var authMode: AuthMode {
         // OAuth takes priority
         if KeychainHelper.load(key: "accessToken") != nil,
-           let hId = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.harvestAccountId), !hId.isEmpty,
-           let fId = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.forecastAccountId), !fId.isEmpty {
+           let hId = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.harvestAccountId), !hId.isEmpty,
+           let fId = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.forecastAccountId), !fId.isEmpty {
             return .oauth
         }
         // Fall back to PAT
         let token = Self.legacyHarvestToken() ?? ""
-        let harvestId = UserDefaults.standard.string(forKey: DefaultsKey.Legacy.harvestAccountId) ?? ""
-        let forecastId = UserDefaults.standard.string(forKey: DefaultsKey.Legacy.forecastAccountId) ?? ""
+        let harvestId = UserDefaults.yield.string(forKey: DefaultsKey.Legacy.harvestAccountId) ?? ""
+        let forecastId = UserDefaults.yield.string(forKey: DefaultsKey.Legacy.forecastAccountId) ?? ""
         if !token.isEmpty && !harvestId.isEmpty && !forecastId.isEmpty {
             return .pat
         }
@@ -1000,14 +1000,14 @@ final class TimeComparisonViewModel {
     /// the UserDefaults copy is preserved so the user's sign-in isn't
     /// lost — `legacyHarvestToken()` falls back to UserDefaults.
     private static func migrateLegacyHarvestTokenIfNeeded() {
-        guard let token = UserDefaults.standard.string(forKey: DefaultsKey.Legacy.harvestToken),
+        guard let token = UserDefaults.yield.string(forKey: DefaultsKey.Legacy.harvestToken),
               !token.isEmpty,
               KeychainHelper.load(key: "legacyHarvestToken") == nil else {
             return
         }
         do {
             try KeychainHelper.save(key: "legacyHarvestToken", value: token)
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.Legacy.harvestToken)
+            UserDefaults.yield.removeObject(forKey: DefaultsKey.Legacy.harvestToken)
         } catch {
             // Leave the UserDefaults value in place — partial migration
             // would lose the user's sign-in.
@@ -1019,24 +1019,24 @@ final class TimeComparisonViewModel {
     /// a downgrade->upgrade roundtrip doesn't lock the user out.
     private static func legacyHarvestToken() -> String? {
         KeychainHelper.load(key: "legacyHarvestToken")
-            ?? UserDefaults.standard.string(forKey: DefaultsKey.Legacy.harvestToken)
+            ?? UserDefaults.yield.string(forKey: DefaultsKey.Legacy.harvestToken)
     }
 
     private func reloadDefaults() {
-        let newTarget = Double(max(UserDefaults.standard.integer(forKey: DefaultsKey.weeklyHoursTarget), 1))
+        let newTarget = Double(max(UserDefaults.yield.integer(forKey: DefaultsKey.weeklyHoursTarget), 1))
         if newTarget != weeklyHoursTarget { weeklyHoursTarget = newTarget }
 
-        let rawMode = UserDefaults.standard.string(forKey: DefaultsKey.menuBarLabelMode)
+        let rawMode = UserDefaults.yield.string(forKey: DefaultsKey.menuBarLabelMode)
             ?? MenuBarLabelMode.projectTime.rawValue
         let newMode = MenuBarLabelMode(rawValue: rawMode) ?? .projectTime
         if newMode != menuBarLabelMode { menuBarLabelMode = newMode }
 
         let newCountdownMode = MeetingCountdownMode(
-            rawValue: UserDefaults.standard.string(forKey: DefaultsKey.meetingCountdownMode) ?? ""
+            rawValue: UserDefaults.yield.string(forKey: DefaultsKey.meetingCountdownMode) ?? ""
         ) ?? .default
         if newCountdownMode != meetingCountdownMode { meetingCountdownMode = newCountdownMode }
 
-        let storedLength = UserDefaults.standard.integer(forKey: DefaultsKey.meetingCountdownTitleLength)
+        let storedLength = UserDefaults.yield.integer(forKey: DefaultsKey.meetingCountdownTitleLength)
         let newLength = storedLength > 0 ? storedLength : MeetingCountdown.defaultTitleLength
         if newLength != meetingCountdownTitleLength { meetingCountdownTitleLength = newLength }
     }
@@ -1390,8 +1390,8 @@ final class TimeComparisonViewModel {
         switch authMode {
         case .oauth:
             let oAuth = AppState.shared.oAuthService
-            guard let harvestId = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.harvestAccountId),
-                  let forecastId = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.forecastAccountId) else {
+            guard let harvestId = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.harvestAccountId),
+                  let forecastId = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.forecastAccountId) else {
                 return nil
             }
             let tokenProvider: () async throws -> String = { try await oAuth.getAccessToken() }
@@ -1404,8 +1404,8 @@ final class TimeComparisonViewModel {
             )
         case .pat:
             guard let token = Self.legacyHarvestToken(),
-                  let harvestId = UserDefaults.standard.string(forKey: DefaultsKey.Legacy.harvestAccountId),
-                  let forecastId = UserDefaults.standard.string(forKey: DefaultsKey.Legacy.forecastAccountId) else {
+                  let harvestId = UserDefaults.yield.string(forKey: DefaultsKey.Legacy.harvestAccountId),
+                  let forecastId = UserDefaults.yield.string(forKey: DefaultsKey.Legacy.forecastAccountId) else {
                 return nil
             }
             return (
@@ -1675,7 +1675,7 @@ final class TimeComparisonViewModel {
 
     @MainActor
     private func checkIdleTime() {
-        let enabled = UserDefaults.standard.bool(forKey: DefaultsKey.idleDetectionEnabled)
+        let enabled = UserDefaults.yield.bool(forKey: DefaultsKey.idleDetectionEnabled)
         guard enabled else {
             idleNotificationSent = false
             return
@@ -1693,7 +1693,7 @@ final class TimeComparisonViewModel {
             return
         }
 
-        let idleMinutes = UserDefaults.standard.integer(forKey: DefaultsKey.idleMinutes)
+        let idleMinutes = UserDefaults.yield.integer(forKey: DefaultsKey.idleMinutes)
         let thresholdSeconds = Double(max(idleMinutes, 1)) * 60.0
 
         // Get system-wide idle time — shortest idle across major input types.
@@ -2389,7 +2389,7 @@ final class TimeComparisonViewModel {
     private static let meetingPromptWindowBeforeStart: TimeInterval = 2 * 60
 
     private var meetingPromptsEnabled: Bool {
-        UserDefaults.standard.object(forKey: DefaultsKey.meetingPromptsEnabled) as? Bool ?? true
+        UserDefaults.yield.object(forKey: DefaultsKey.meetingPromptsEnabled) as? Bool ?? true
     }
 
     /// Re-evaluate which event (if any) should be prompting right now.
@@ -2850,14 +2850,14 @@ final class TimeComparisonViewModel {
     /// "how long before Yield suspects you forgot the timer". Tests
     /// inject a fixed value so the user's real setting can't leak in.
     @ObservationIgnored var postMeetingReminderMinutes: () -> Int = {
-        max(UserDefaults.standard.integer(forKey: DefaultsKey.idleMinutes), 1)
+        max(UserDefaults.yield.integer(forKey: DefaultsKey.idleMinutes), 1)
     }
 
     /// Enabled seam, same shape as the threshold: production reads the
     /// Settings toggle (default on); tests inject a fixed value so the
     /// user's real preference can't leak in.
     @ObservationIgnored var postMeetingRemindersEnabled: () -> Bool = {
-        UserDefaults.standard.object(forKey: DefaultsKey.postMeetingRemindersEnabled) as? Bool ?? true
+        UserDefaults.yield.object(forKey: DefaultsKey.postMeetingRemindersEnabled) as? Bool ?? true
     }
 
     /// Record that the currently-starting timer came from a calendar
@@ -3731,7 +3731,7 @@ final class TimeComparisonViewModel {
                     if AppState.shared.oAuthService.userName == nil {
                         let name = [user.firstName, user.lastName].compactMap { $0 }.joined(separator: " ")
                         if !name.isEmpty {
-                            UserDefaults.standard.set(name, forKey: DefaultsKey.OAuth.userName)
+                            UserDefaults.yield.set(name, forKey: DefaultsKey.OAuth.userName)
                         }
                     }
                 }

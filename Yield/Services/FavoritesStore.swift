@@ -105,7 +105,7 @@ final class FavoritesStore {
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: storageKey),
+        guard let data = UserDefaults.yield.data(forKey: storageKey),
               let decoded = try? JSONDecoder().decode([Favorite].self, from: data)
         else { return }
         favorites = Set(decoded)
@@ -113,6 +113,6 @@ final class FavoritesStore {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(Array(favorites)) else { return }
-        UserDefaults.standard.set(data, forKey: storageKey)
+        UserDefaults.yield.set(data, forKey: storageKey)
     }
 }

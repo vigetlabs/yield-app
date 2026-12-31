@@ -41,9 +41,9 @@ final class OAuthService {
     /// see the change.
     private func reloadFromStorage() {
         isAuthenticated = KeychainHelper.load(key: "accessToken") != nil
-        harvestAccountId = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.harvestAccountId)
-        forecastAccountId = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.forecastAccountId)
-        userName = UserDefaults.standard.string(forKey: DefaultsKey.OAuth.userName)
+        harvestAccountId = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.harvestAccountId)
+        forecastAccountId = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.forecastAccountId)
+        userName = UserDefaults.yield.string(forKey: DefaultsKey.OAuth.userName)
     }
 
     // MARK: - OAuth Flow
@@ -278,7 +278,7 @@ final class OAuthService {
         }
 
         // Check if token needs refresh
-        let expiresAt = UserDefaults.standard.double(forKey: DefaultsKey.OAuth.tokenExpiresAt)
+        let expiresAt = UserDefaults.yield.double(forKey: DefaultsKey.OAuth.tokenExpiresAt)
         if expiresAt > 0 && Date().timeIntervalSince1970 > expiresAt - 300 {
             // Token expires within 5 minutes — refresh it
             return try await refreshToken()
@@ -290,14 +290,14 @@ final class OAuthService {
     func signOut() {
         KeychainHelper.delete(key: "accessToken")
         KeychainHelper.delete(key: "refreshToken")
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.OAuth.tokenExpiresAt)
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.OAuth.harvestAccountId)
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.OAuth.forecastAccountId)
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.OAuth.userName)
+        UserDefaults.yield.removeObject(forKey: DefaultsKey.OAuth.tokenExpiresAt)
+        UserDefaults.yield.removeObject(forKey: DefaultsKey.OAuth.harvestAccountId)
+        UserDefaults.yield.removeObject(forKey: DefaultsKey.OAuth.forecastAccountId)
+        UserDefaults.yield.removeObject(forKey: DefaultsKey.OAuth.userName)
         // Forecast's Time Off project ID is account-specific. Clearing it
         // here prevents the first refresh after a re-login from scoping
         // the "Everyone" query against a stale ID from the prior account.
-        UserDefaults.standard.removeObject(forKey: "forecastTimeOffProjectId")
+        UserDefaults.yield.removeObject(forKey: "forecastTimeOffProjectId")
         signOutCount &+= 1
         authError = nil
         reloadFromStorage()
@@ -410,7 +410,7 @@ final class OAuthService {
         try KeychainHelper.save(key: "accessToken", value: response.accessToken)
         try KeychainHelper.save(key: "refreshToken", value: response.refreshToken)
         let expiresAt = Date().timeIntervalSince1970 + Double(response.expiresIn)
-        UserDefaults.standard.set(expiresAt, forKey: DefaultsKey.OAuth.tokenExpiresAt)
+        UserDefaults.yield.set(expiresAt, forKey: DefaultsKey.OAuth.tokenExpiresAt)
         reloadFromStorage()
     }
 
@@ -425,9 +425,9 @@ final class OAuthService {
             guard segments.count == 2, Int(segments[1]) != nil else { continue }
             switch segments[0] {
             case "harvest":
-                UserDefaults.standard.set(segments[1], forKey: DefaultsKey.OAuth.harvestAccountId)
+                UserDefaults.yield.set(segments[1], forKey: DefaultsKey.OAuth.harvestAccountId)
             case "forecast":
-                UserDefaults.standard.set(segments[1], forKey: DefaultsKey.OAuth.forecastAccountId)
+                UserDefaults.yield.set(segments[1], forKey: DefaultsKey.OAuth.forecastAccountId)
             default:
                 break
             }
@@ -466,13 +466,13 @@ final class OAuthService {
         let forecastAccount = accountsResponse.accounts.first(where: { $0.product == "forecast" })
 
         if let harvest = harvestAccount {
-            UserDefaults.standard.set(String(harvest.id), forKey: DefaultsKey.OAuth.harvestAccountId)
+            UserDefaults.yield.set(String(harvest.id), forKey: DefaultsKey.OAuth.harvestAccountId)
         }
         if let forecast = forecastAccount {
-            UserDefaults.standard.set(String(forecast.id), forKey: DefaultsKey.OAuth.forecastAccountId)
+            UserDefaults.yield.set(String(forecast.id), forKey: DefaultsKey.OAuth.forecastAccountId)
         } else if let harvest = harvestAccount {
             // Fallback if no separate Forecast account
-            UserDefaults.standard.set(String(harvest.id), forKey: DefaultsKey.OAuth.forecastAccountId)
+            UserDefaults.yield.set(String(harvest.id), forKey: DefaultsKey.OAuth.forecastAccountId)
         }
         reloadFromStorage()
     }
@@ -487,7 +487,7 @@ final class OAuthService {
         if let user = try? await service.getCurrentUser() {
             let name = [user.firstName, user.lastName].compactMap { $0 }.joined(separator: " ")
             if !name.isEmpty {
-                UserDefaults.standard.set(name, forKey: DefaultsKey.OAuth.userName)
+                UserDefaults.yield.set(name, forKey: DefaultsKey.OAuth.userName)
                 reloadFromStorage()
             }
         }

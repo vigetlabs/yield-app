@@ -53,7 +53,7 @@ final class MeetingHistoryStore {
     /// real history (see `MutedMeetingsStore` for how that happened).
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .yield) {
         self.defaults = defaults
         load()
     }

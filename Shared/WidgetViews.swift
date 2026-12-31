@@ -397,7 +397,7 @@ private struct RingDial: View {
             Text(timed.elapsed.formattedColon)
                 .font(YieldFonts.mono(size * 0.24, weight: .semibold))
                 .foregroundStyle(timed.isPaused ? YieldColors.yellowAccent : YieldColors.textPrimary)
-                .contentTransition(.numericText())
+                .contentTransition(YieldMotion.contentTransition(.numericText()))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

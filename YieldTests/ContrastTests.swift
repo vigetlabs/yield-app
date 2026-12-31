@@ -19,7 +19,6 @@ final class ContrastTests: XCTestCase {
     }
 
     override func tearDown() {
-        // The test host shares the real app's UserDefaults domain.
         ContrastStore.shared.select(originalMode)
         ThemeStore.shared.select(originalTheme)
         super.tearDown()
@@ -40,11 +39,11 @@ final class ContrastTests: XCTestCase {
 
     func test_selectPersists() {
         ContrastStore.shared.select(.high)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DefaultsKey.contrastMode), "high")
+        XCTAssertEqual(UserDefaults.yield.string(forKey: DefaultsKey.contrastMode), "high")
         XCTAssertTrue(ContrastStore.shared.isHigh)
 
         ContrastStore.shared.select(.standard)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DefaultsKey.contrastMode), "standard")
+        XCTAssertEqual(UserDefaults.yield.string(forKey: DefaultsKey.contrastMode), "standard")
         XCTAssertFalse(ContrastStore.shared.isHigh)
     }
 

@@ -62,6 +62,8 @@ Group the user-facing changes; skip internal churn (version bumps, skill/doc edi
 
 Add a new `<item>` at the **top** of the `<channel>` in `appcast.xml` (right after `<title>Yield Updates</title>`), using the version, build number, edSignature, and length from step 1:
 
+Then remove the oldest `<item>` at the bottom so the feed keeps the **ten newest** releases. Sparkle only acts on the newest entry; every installed copy downloads the whole file on each update check, and the older notes stay on the GitHub releases page.
+
 ```xml
     <item>
       <title>Version X.Y.Z</title>

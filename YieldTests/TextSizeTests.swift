@@ -21,7 +21,6 @@ final class TextSizeTests: XCTestCase {
     }
 
     override func tearDown() {
-        // The test host shares the real app's UserDefaults domain.
         TextSizeStore.shared.select(originalSize)
         ThemeStore.shared.select(originalTheme)
         ContrastStore.shared.select(originalContrast)
@@ -35,9 +34,9 @@ final class TextSizeTests: XCTestCase {
 
     func test_selectPersists() {
         TextSizeStore.shared.select(.larger)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DefaultsKey.textSize), "larger")
+        XCTAssertEqual(UserDefaults.yield.string(forKey: DefaultsKey.textSize), "larger")
         TextSizeStore.shared.select(.standard)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DefaultsKey.textSize), "standard")
+        XCTAssertEqual(UserDefaults.yield.string(forKey: DefaultsKey.textSize), "standard")
     }
 
     func test_scalingRoundsToHalfPoints() {

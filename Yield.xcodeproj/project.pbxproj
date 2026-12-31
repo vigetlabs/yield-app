@@ -173,6 +173,7 @@
 		E668F374FE5C32E40B8F3CCE /* MenuBarStatusItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457D60FE27EF219D36D1901E /* MenuBarStatusItem.swift */; };
 		E7FB076FDA5B390BB9EF30F0 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 816D70CD84733B4073B116A5 /* WidgetViews.swift */; };
 		EA70B3A5695C4282ACE6316F /* BudgetNotificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 168140D146C953F805F0D8AE /* BudgetNotificationTests.swift */; };
+		EB1D51B7D9257809BB010497 /* RuntimeEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = B38D70F529A76FE3A2F4935F /* RuntimeEnvironment.swift */; };
 		EC523B1363DE6D14CA40A764 /* SettingsStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A02750090208A4C315F1EA /* SettingsStyle.swift */; };
 		EE882AB59C60F5BAE74C3B8A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF707BC7919EFF060031F5B9 /* SettingsView.swift */; };
 		F8997284220DBBF09A784078 /* ScheduleStripTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9DDA82F847C3879CDC40D1 /* ScheduleStripTests.swift */; };
@@ -867,6 +868,7 @@
 				38335D5E7DE8C8EB7E2753ED /* DesignTokens.swift in Sources */,
 				55C8E2F2CB33D14E0B65F926 /* DurationFormatting.swift in Sources */,
 				81411591913B8AD77BA6306D /* RunningClock.swift in Sources */,
+				EB1D51B7D9257809BB010497 /* RuntimeEnvironment.swift in Sources */,
 				AC031FDF0C7050E7580A5859 /* StatusMark.swift in Sources */,
 				21B7BA761B455C2BCCF5B52C /* WidgetCommand.swift in Sources */,
 				D12D5C0264AF5F05EBFCB3CD /* WidgetSnapshot.swift in Sources */,

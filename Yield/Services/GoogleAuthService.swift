@@ -66,7 +66,7 @@ final class GoogleAuthService {
     /// see the change.
     private func reloadFromStorage() {
         isAuthenticated = KeychainHelper.load(key: "googleAccessToken") != nil
-        userEmail = UserDefaults.standard.string(forKey: DefaultsKey.GoogleCalendar.userEmail)
+        userEmail = UserDefaults.yield.string(forKey: DefaultsKey.GoogleCalendar.userEmail)
     }
 
     // MARK: - OAuth Flow
@@ -264,7 +264,7 @@ final class GoogleAuthService {
 
         // Refresh when within 5 minutes of expiry — same lookahead
         // window the Harvest service uses.
-        let expiresAt = UserDefaults.standard.double(forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
+        let expiresAt = UserDefaults.yield.double(forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
         if expiresAt > 0 && Date().timeIntervalSince1970 > expiresAt - 300 {
             return try await refreshToken()
         }
@@ -275,8 +275,8 @@ final class GoogleAuthService {
     func signOut() {
         KeychainHelper.delete(key: "googleAccessToken")
         KeychainHelper.delete(key: "googleRefreshToken")
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.GoogleCalendar.userEmail)
+        UserDefaults.yield.removeObject(forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
+        UserDefaults.yield.removeObject(forKey: DefaultsKey.GoogleCalendar.userEmail)
         signOutCount &+= 1
         authError = nil
         reloadFromStorage()
@@ -468,7 +468,7 @@ final class GoogleAuthService {
         }
 
         let expiresAt = Date().timeIntervalSince1970 + Double(response.expiresIn)
-        UserDefaults.standard.set(expiresAt, forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
+        UserDefaults.yield.set(expiresAt, forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
         reloadFromStorage()
     }
 
@@ -489,7 +489,7 @@ final class GoogleAuthService {
         let decoder = JSONDecoder()
         if let info = try? decoder.decode(GoogleUserInfo.self, from: data),
            let email = info.email, !email.isEmpty {
-            UserDefaults.standard.set(email, forKey: DefaultsKey.GoogleCalendar.userEmail)
+            UserDefaults.yield.set(email, forKey: DefaultsKey.GoogleCalendar.userEmail)
             reloadFromStorage()
         }
     }

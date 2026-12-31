@@ -36,7 +36,9 @@ echo "▸ Build (Debug)"
 xcodegen generate >/dev/null
 if ! xcodebuild -project Yield.xcodeproj -scheme Yield -configuration Debug \
     -derivedDataPath "$DERIVED" build >build/logs/widget-dev.log 2>&1; then
-  grep -E "error:" build/logs/widget-dev.log | head -20 >&2
+  # `|| true`: with no "error:" line in the log, grep exits 1, and under
+  # `set -e -o pipefail` the script stopped here without saying why.
+  grep -E "error:" build/logs/widget-dev.log | head -20 >&2 || true
   echo "✗ Build failed. Full log: build/logs/widget-dev.log" >&2
   exit 1
 fi

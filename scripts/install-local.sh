@@ -90,12 +90,24 @@ pgrep -f "${INSTALLED}/Contents/MacOS/" >/dev/null && fail "Yield didn't quit. Q
 # after that copy is moved to build/local/previous, and the widgets go
 # blank. The widget service starts the new one on demand.
 pkill -f "${INSTALLED}/Contents/PlugIns/" 2>/dev/null || true
+had_previous=0
 if [[ -d "$INSTALLED" ]]; then
   rm -rf "$PREVIOUS"
   mkdir -p "$(dirname "$PREVIOUS")"
   mv "$INSTALLED" "$PREVIOUS"
+  had_previous=1
 fi
-ditto "$APP" "$INSTALLED"
+# If the copy fails (disk full, permissions), put the old app back: the
+# script used to stop here with nothing in /Applications at all.
+if ! ditto "$APP" "$INSTALLED" 2>"${LOG_DIR}/local-install.log"; then
+  rm -rf "$INSTALLED"
+  if [[ $had_previous -eq 1 ]]; then
+    mv "$PREVIOUS" "$INSTALLED"
+    open "$INSTALLED" || true
+    fail "Couldn't copy the new build into /Applications; the previous copy is back in place. Log: ${LOG_DIR}/local-install.log"
+  fi
+  fail "Couldn't copy the new build into /Applications. Log: ${LOG_DIR}/local-install.log"
+fi
 # Every build registers another Yield.app with LaunchServices (this
 # script's, Xcode's DerivedData, other worktrees); leave only the
 # installed one, so links and the widget resolve to it.

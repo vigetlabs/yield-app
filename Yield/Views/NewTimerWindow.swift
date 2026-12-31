@@ -162,7 +162,7 @@ enum MenuBarPanelPlacement {
     private static let fallback = Placement(offsetX: 0, gap: 4)
 
     static var current: Placement {
-        guard let data = UserDefaults.standard.data(forKey: DefaultsKey.menuBarPanelPlacement),
+        guard let data = UserDefaults.yield.data(forKey: DefaultsKey.menuBarPanelPlacement),
               let placement = try? JSONDecoder().decode(Placement.self, from: data) else { return fallback }
         return placement
     }
@@ -179,6 +179,6 @@ enum MenuBarPanelPlacement {
         guard abs(placement.gap) < 40, abs(placement.offsetX) < panel.frame.width,
               placement != current,
               let data = try? JSONEncoder().encode(placement) else { return }
-        UserDefaults.standard.set(data, forKey: DefaultsKey.menuBarPanelPlacement)
+        UserDefaults.yield.set(data, forKey: DefaultsKey.menuBarPanelPlacement)
     }
 }

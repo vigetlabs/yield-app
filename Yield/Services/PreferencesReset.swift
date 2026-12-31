@@ -34,7 +34,7 @@ enum PreferencesReset {
     /// Removing a key (rather than writing its default) lets the
     /// registered defaults and each `@AppStorage`'s own default take
     /// over, so there is one place each default is written down.
-    static func reset(in defaults: UserDefaults = .standard) {
+    static func reset(in defaults: UserDefaults = .yield) {
         for key in keys {
             defaults.removeObject(forKey: key)
         }

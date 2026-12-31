@@ -293,7 +293,7 @@ struct NewTimerFormView: View {
                         }
                     }
                 )
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .transition(YieldMotion.transition(.move(edge: .trailing).combined(with: .opacity)))
             } else {
                 formBody
                     .transition(.opacity)

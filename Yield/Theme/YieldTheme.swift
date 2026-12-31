@@ -350,7 +350,7 @@ final class ThemeStore {
     private(set) var theme: YieldTheme
 
     private init() {
-        let raw = UserDefaults.standard.string(forKey: DefaultsKey.uiTheme)
+        let raw = UserDefaults.yield.string(forKey: DefaultsKey.uiTheme)
             ?? YieldTheme.default.rawValue
         theme = YieldTheme(rawValue: raw) ?? .default
     }
@@ -358,7 +358,7 @@ final class ThemeStore {
     func select(_ theme: YieldTheme) {
         guard theme != self.theme else { return }
         self.theme = theme
-        UserDefaults.standard.set(theme.rawValue, forKey: DefaultsKey.uiTheme)
+        UserDefaults.yield.set(theme.rawValue, forKey: DefaultsKey.uiTheme)
     }
 }
 
@@ -414,7 +414,7 @@ final class ContrastStore {
     @ObservationIgnored private var observer: NSObjectProtocol?
 
     private init() {
-        let raw = UserDefaults.standard.string(forKey: DefaultsKey.contrastMode)
+        let raw = UserDefaults.yield.string(forKey: DefaultsKey.contrastMode)
             ?? ContrastMode.default.rawValue
         mode = ContrastMode(rawValue: raw) ?? .default
         systemIncreaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
@@ -432,7 +432,7 @@ final class ContrastStore {
     func select(_ mode: ContrastMode) {
         guard mode != self.mode else { return }
         self.mode = mode
-        UserDefaults.standard.set(mode.rawValue, forKey: DefaultsKey.contrastMode)
+        UserDefaults.yield.set(mode.rawValue, forKey: DefaultsKey.contrastMode)
     }
 
     /// For the widget extension, which draws what the app tells it to.
@@ -524,14 +524,14 @@ final class TextSizeStore {
     private(set) var size: TextSize
 
     private init() {
-        let raw = UserDefaults.standard.string(forKey: DefaultsKey.textSize) ?? TextSize.default.rawValue
+        let raw = UserDefaults.yield.string(forKey: DefaultsKey.textSize) ?? TextSize.default.rawValue
         size = TextSize(rawValue: raw) ?? .default
     }
 
     func select(_ size: TextSize) {
         guard size != self.size else { return }
         self.size = size
-        UserDefaults.standard.set(size.rawValue, forKey: DefaultsKey.textSize)
+        UserDefaults.yield.set(size.rawValue, forKey: DefaultsKey.textSize)
     }
 }
 
@@ -581,6 +581,20 @@ final class ReduceMotionStore {
 enum YieldMotion {
     static func layout(_ animation: Animation) -> Animation? {
         ReduceMotionStore.shared.isOn ? nil : animation
+    }
+
+    /// A transition that moves a view in or out (a slide, a scale).
+    /// While Reduce motion is on it is a fade: `layout(_:)` already
+    /// leaves such a change unanimated, but a view can also come and go
+    /// inside one of the exempt hover fades, and would slide then.
+    static func transition(_ transition: AnyTransition) -> AnyTransition {
+        ReduceMotionStore.shared.isOn ? .opacity : transition
+    }
+
+    /// A content transition that moves glyphs (rolling digits). The
+    /// text just changes while Reduce motion is on.
+    static func contentTransition(_ transition: ContentTransition) -> ContentTransition {
+        ReduceMotionStore.shared.isOn ? .identity : transition
     }
 }
 

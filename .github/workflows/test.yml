@@ -12,23 +12,32 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   xcodebuild-test:
     name: Build & test
-    # macos-15 ships Xcode 16, which can read xcodegen's current
-    # project format (77). The macos-14 image is stuck on Xcode 15.4
-    # and rejects projects produced by newer xcodegen versions.
-    runs-on: macos-15
+    # The Xcode 27 image, with the Xcode that project.yml names
+    # (`xcodeVersion`) selected below: the one releases are built with.
+    # This ran on macos-15's Xcode 16, so CI compiled with a different
+    # compiler and SDK from anything that ships.
+    runs-on: xcode-27
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # Pinned to a commit: a tag can be moved to different code.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Stub Secrets.xcconfig
-        # The real Secrets.xcconfig holds Harvest OAuth credentials and
+        # The real Secrets.xcconfig holds the Harvest and Google OAuth credentials and
         # isn't checked in (.gitignore'd). Tests don't exercise OAuth,
         # so empty values are fine — but xcodegen will fail spec
         # validation if the file is missing entirely.
@@ -36,6 +45,8 @@ jobs:
           cat > Secrets.xcconfig <<'EOF'
           HARVEST_CLIENT_ID = ci-stub
           HARVEST_CLIENT_SECRET = ci-stub
+          GOOGLE_CLIENT_ID = ci-stub
+          GOOGLE_CLIENT_SECRET = ci-stub
           EOF
 
       - name: Generate Xcode project

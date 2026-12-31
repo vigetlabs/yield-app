@@ -31,7 +31,7 @@ final class MutedMeetingsStore {
     /// last fixture.)
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .yield) {
         self.defaults = defaults
         load()
     }

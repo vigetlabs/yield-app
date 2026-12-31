@@ -54,7 +54,7 @@ final class ProjectTaskHistoryStore {
     /// real task rankings (see `MutedMeetingsStore`).
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .yield) {
         self.defaults = defaults
         load()
     }

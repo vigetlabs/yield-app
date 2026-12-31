@@ -4,6 +4,10 @@ on:
   release:
     types: [published]
 
+# Nothing here touches the repository: the job only reads the release
+# event and posts to Slack.
+permissions: {}
+
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -15,6 +19,13 @@ jobs:
           RELEASE_URL: ${{ github.event.release.html_url }}
           RELEASE_BODY: ${{ github.event.release.body }}
         run: |
+          # A failure anywhere in the pipe below fails the step.
+          set -euo pipefail
+          if [[ -z "${SLACK_WEBHOOK_URL:-}" ]]; then
+            echo "::error::SLACK_WEBHOOK_URL is not set; the release was not announced."
+            exit 1
+          fi
+
           # Convert GitHub markdown to Slack mrkdwn:
           #   ## / ### headings → *bold* with blank line before
           #   **bold** → *bold*
@@ -58,6 +69,10 @@ jobs:
               ],
               text: ($title + "\n\n" + $body)
             }' \
-          | curl -X POST "$SLACK_WEBHOOK_URL" \
+          | curl --fail-with-body --silent --show-error \
+              --retry 3 --retry-all-errors --max-time 30 \
+              -X POST "$SLACK_WEBHOOK_URL" \
               -H 'Content-type: application/json' \
               -d @-
+          # Without --fail, curl exits 0 when Slack answers 4xx or 5xx,
+          # and the run showed green with nothing posted.

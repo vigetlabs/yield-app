@@ -29,11 +29,11 @@ final class ThemeTests: XCTestCase {
     func test_selectPersistsAndUpdatesLiveValue() {
         ThemeStore.shared.select(.system)
         XCTAssertEqual(ThemeStore.shared.theme, .system)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DefaultsKey.uiTheme), "system")
+        XCTAssertEqual(UserDefaults.yield.string(forKey: DefaultsKey.uiTheme), "system")
 
         ThemeStore.shared.select(.editorial)
         XCTAssertEqual(ThemeStore.shared.theme, .editorial)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DefaultsKey.uiTheme), "editorial")
+        XCTAssertEqual(UserDefaults.yield.string(forKey: DefaultsKey.uiTheme), "editorial")
     }
 
     /// The tokens are `static var`s — confirm they actually follow the
