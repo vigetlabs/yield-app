@@ -126,9 +126,11 @@ final class GoogleAuthService {
             }
             listener = try NWListener(using: params, on: port)
         } catch {
-            // Most likely cause: a Harvest auth flow is already
-            // listening on the same port. Surface a hint rather than
-            // the raw "address in use" error.
+            // The listener couldn't be created at all. A port already
+            // in use (a Harvest sign-in still listening, say) does not
+            // land here: the port is bound at `start`, so that arrives
+            // as `.failed` in the state handler below, with the
+            // system's "Address already in use".
             authError = "Sign-in server is busy. If you started another sign-in, finish it first."
             isAuthenticating = false
             return
@@ -397,17 +399,6 @@ final class GoogleAuthService {
         return try JSONDecoder().decode(GoogleTokenResponse.self, from: data)
     }
 
-    /// Encode a flat string→string dictionary as form-urlencoded body,
-    /// percent-escaping each key/value. Internal so tests can verify
-    /// special-character handling (`+`, `=`, `/`). `nonisolated` so
-    /// tests can call it without hopping to the main actor — the
-    /// helper is pure (no instance/UI state).
-    ///
-    /// Uses the WHATWG `application/x-www-form-urlencoded` whitelist
-    /// (alphanumerics + `*-._`) rather than `CharacterSet.urlQueryAllowed`,
-    /// because the latter leaves `/` unescaped — which is fine in a URL
-    /// query string but breaks strict form-urlencoded parsers and is
-    /// exactly the kind of thing that's hard to debug when it goes wrong.
     /// Generate a PKCE `code_verifier` per RFC 7636: 32 random bytes,
     /// base64url-encoded without padding → 43 ASCII characters drawn
     /// from the unreserved set `[A-Za-z0-9-._~]`. `nonisolated` so the
@@ -442,6 +433,17 @@ final class GoogleAuthService {
             .replacingOccurrences(of: "=", with: "")
     }
 
+    /// Encode a flat string→string dictionary as form-urlencoded body,
+    /// percent-escaping each key/value. Internal so tests can verify
+    /// special-character handling (`+`, `=`, `/`). `nonisolated` so
+    /// tests can call it without hopping to the main actor — the
+    /// helper is pure (no instance/UI state).
+    ///
+    /// Uses the WHATWG `application/x-www-form-urlencoded` whitelist
+    /// (alphanumerics + `*-._`) rather than `CharacterSet.urlQueryAllowed`,
+    /// because the latter leaves `/` unescaped — which is fine in a URL
+    /// query string but breaks strict form-urlencoded parsers and is
+    /// exactly the kind of thing that's hard to debug when it goes wrong.
     nonisolated static func formURLEncoded(_ params: [String: String]) -> String {
         let allowed = CharacterSet.alphanumerics
             .union(CharacterSet(charactersIn: "*-._"))

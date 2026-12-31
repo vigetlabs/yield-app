@@ -2,7 +2,8 @@ import Foundation
 
 extension Array {
     /// Build an O(1) lookup dictionary keyed by the given closure.
-    /// Assumes keys are unique — the last element wins on collision.
+    /// Keys must be unique: a duplicate traps, as
+    /// `Dictionary(uniqueKeysWithValues:)` does.
     /// Replaces scattered uses of
     /// `Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })`.
     ///

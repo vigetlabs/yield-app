@@ -49,7 +49,7 @@ final class ProjectTaskHistoryStore {
 
     private let storageKey = DefaultsKey.projectTaskHistory
 
-    /// Where the stats live. Production uses `.standard`; tests pass a
+    /// Where the stats live. The app uses `UserDefaults.yield`; tests pass a
     /// scratch suite so fixture history never overwrites the user's
     /// real task rankings (see `MutedMeetingsStore`).
     private let defaults: UserDefaults

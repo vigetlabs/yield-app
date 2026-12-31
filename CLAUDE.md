@@ -6,13 +6,18 @@ macOS menu bar app that compares **logged hours** (Harvest) against **booked hou
 
 - **Swift 5.9** / **SwiftUI** — macOS 14.0+, menu-bar-only app (`LSUIElement: true`)
 - **XcodeGen** — project is defined in `project.yml`, generates `Yield.xcodeproj`
-- No external dependencies — uses URLSession and native frameworks only
+- **Sparkle** (Swift package) for updates, the one external dependency. Everything else is URLSession and native frameworks
+- Three targets: the app (`Yield/`), the WidgetKit extension (`YieldWidget/`) and the tests (`YieldTests/`). `Shared/` is compiled into the app and the extension
 
 ## Build
 
 ```bash
 xcodebuild -project Yield.xcodeproj -scheme Yield -configuration Debug build
 ```
+
+The build needs `Secrets.xcconfig` (git-ignored; copy `Secrets.xcconfig.template`) for the Harvest and Google OAuth client IDs, and signs with the project's Developer ID. Without that certificate, add `CODE_SIGNING_ALLOWED=NO`, which is how the tests and CI build.
+
+To run the tests, use the `/test` skill: it runs the same command as the release's test step.
 
 To regenerate the Xcode project after changing `project.yml`:
 
@@ -22,40 +27,63 @@ xcodegen generate
 
 ## Architecture
 
+The folders, and the files worth knowing first. Each folder holds more than is named here; list it before assuming something doesn't exist.
+
 ```
 Yield/
-├── YieldApp.swift              # @main entry, MenuBarExtra with leaf icon
-├── Models/
-│   ├── ProjectStatus.swift     # Per-project state (logged, booked, tracking, status)
-│   ├── HarvestModels.swift     # Harvest API response types
-│   └── ForecastModels.swift    # Forecast API response types
+├── YieldApp.swift        # @main, AppState (the shared view model and services), AppDelegate
+│                         # (launch, yield:// links, panel-open and wake observers)
+├── Models/               # API response types (Harvest, Forecast, Google Calendar) and the
+│                         # panel's own: ProjectStatus, ProjectGrouping, QuickPicks,
+│                         # MeetingCountdown, ScheduleStrip, SubmittedDays, MenuBarDisplay
 ├── Services/
-│   ├── APIClient.swift         # Generic REST client (Bearer auth, snake_case decoding)
-│   ├── HarvestService.swift    # Harvest API (time entries, timers, tasks)
-│   ├── ForecastService.swift   # Forecast API (assignments, projects, people)
-│   └── DateHelpers.swift       # Week bounds, weekday counting, date formatting
+│   ├── APIClient.swift           # REST client: Bearer auth, error mapping, one retry on a 401
+│   ├── HarvestService.swift, ForecastService.swift, GoogleCalendarService.swift
+│   ├── OAuthService.swift        # Harvest sign-in (OAuth, loopback callback) and token refresh
+│   ├── GoogleAuthService.swift   # Google Calendar sign-in (OAuth + PKCE)
+│   ├── OAuthCallback.swift       # what both sign-ins share: loopback listener, state check
+│   ├── KeychainHelper.swift      # where tokens live
+│   ├── PanelUpdateGate.swift     # holds view updates while no window is visible
+│   ├── WidgetPublisher.swift, NotchbarBridge.swift   # the readout, outside the panel
+│   ├── *Store.swift              # persisted state: favorites, meeting history, mutes, task history
+│   ├── DefaultsKey.swift         # every preference key
+│   ├── RuntimeEnvironment.swift  # isRunningTests, and UserDefaults.yield
+│   └── DateHelpers.swift, LogStore.swift, NetworkMonitor.swift, HarvestStatusService.swift, ...
+├── Theme/                # YieldTheme.swift (themes, fonts, contrast, text size, motion stores),
+│                         # DesignTokens.swift (colours, dimensions), YieldButtonStyles.swift
 ├── ViewModels/
-│   └── TimeComparisonViewModel.swift  # Core logic: fetch, merge, sort, timer management
+│   └── TimeComparisonViewModel.swift   # nearly all the logic: fetch, merge, refresh loop, timer
+│                                       # actions, idle and timer moves, meeting prompts
 └── Views/
-    ├── MenuBarContentView.swift  # Main dropdown: project list, totals, refresh/settings/quit
-    ├── ProjectRowView.swift      # Single project row with status indicator and timer toggle
-    └── SettingsView.swift        # API credential entry (token, Harvest ID, Forecast ID)
+    ├── MenuBarContentView.swift   # the panel: which of list / form / settings / idle alert shows
+    ├── MenuBarSubviews/           # header, footer, week-day bar, schedule strip, prompt bars
+    ├── ProjectRowView.swift, ProjectRowHeader.swift, TimerBannerView.swift
+    ├── NewTimerFormView.swift     # new timer, edit entry, idle move, timer move (one form)
+    ├── CalendarEventPickerView.swift
+    ├── SettingsView.swift, SettingsCards/   # Account, Display, Tracking, Calendar, ...
+    └── MenuPopupWindow.swift, NewTimerWindow.swift, IdleAlertWindow.swift   # windows of our own
+Shared/                   # compiled into the app and the widget: WidgetSnapshot, WidgetCommand,
+                          # WidgetViews, DurationFormatting, RunningClock, StatusMark, BudgetTone
+YieldWidget/              # the WidgetKit extension's entry point and timeline provider
+YieldTests/
+scripts/                  # release.sh, install-local.sh, run-widget-dev.sh
 ```
 
 ## Key Behaviors
 
-- **Auto-refresh**: soft refresh (today's Harvest entries + the running timer, two calls) every 30 seconds; full Harvest + Forecast refresh only at launch, on day rollover, and after the user's own timer actions. A separate local ticker advances the running timer's display once a minute between refreshes
+- **Auto-refresh**: a 30-second tick runs a soft refresh (today's Harvest entries + the running timers, two calls) and, once its cache is four minutes old, reloads today's calendar. A full Harvest + Forecast refresh runs at launch, on day or week rollover, when the panel opens (if the last one is more than 5 seconds old), on wake, after sign-in, after each of the user's own timer actions, when a soft refresh finds Harvest back after being down, and from Sync Now. Full refreshes run one at a time: a call made while one is fetching waits for the next. Failed soft refreshes back off (30s → 1m → 4m → 14m). A separate local ticker advances the running timer's display once a minute between refreshes
 - **Closed panel**: a MenuBarExtra's panel stays alive when closed, so `PanelUpdateGate` (the view model's observation registrar) holds changes back from the views while no Yield window is visible and delivers them as one appears. Anything that shows the view model's figures without a window (the menu bar item, `WidgetPublisher`, `NotchbarBridge`) must read them inside `updateGate.readingLive { }`, or it stops updating while the panel is closed
 - **Timer control**: start/stop/restart Harvest timers; creates new time entry if none exists for today
-- **Project sorting**: tracking projects first → most recently tracked → alphabetical
+- **Project sorting**: alphabetical by client, then by project (`projectSortOrder`). Deliberately nothing about tracking or recency, so the list doesn't reshuffle between refreshes
 - **Status thresholds**: ±10% of booked hours (min 0.5h) determines on-track/under/over
 - **High contrast**: Settings → Display → Contrast (System follows macOS's Increase contrast; High/Standard override it). `ContrastStore` holds it; colour tokens swap to `YieldColors.HighContrast` (text ≥ 7:1, checked by `ContrastTests`) and font weights step up one. The widgets get the resolved value in the snapshot
 - **Text size**: Settings → Display → Text size (Default / Large / Larger: 1.0×, 1.15×, 1.3×). `TextSizeStore` holds it; every font scales once at its source (`YieldTheme.sized`; SF Symbols via `YieldFonts.system(size:)`, never `.system(size:)` directly), text-holding dimensions and icon boxes via `YieldDimensions.sized`, and the panel widens (540 / 590 / 640). Not the menu bar item or the widgets
 - **Status shapes**: while macOS's Differentiate without color is on (`DifferentiateWithoutColorStore`; no setting of Yield's own), status gets a shape beside its colour (`Shared/StatusMark.swift`): on pace ✓ circle, nearly booked ! triangle, over + diamond, paused/running a glyph circle. The widgets swap their dots for marks (told via the snapshot); the panel marks only "over" rows, and stripes (`OverStripes`) the over part of each project bar and of the drawer's day cells. Off, both look as they did
-- **Reduce motion**: follows macOS's Reduce motion (`ReduceMotionStore`; no setting of Yield's own). Every animation that moves something (slides, drawers, bar fills, reorders, the panel's height) goes through `YieldMotion.layout(_:)`, which is no animation while it's on, so the change just happens. Hover fades (colour, not place) are exempt. `ReduceMotionTests` scans the source and fails on a `withAnimation`/`.animation` that skips it
+- **Reduce motion**: follows macOS's Reduce motion (`ReduceMotionStore`; no setting of Yield's own). Every animation that moves something (slides, drawers, bar fills, reorders, the panel's height) goes through `YieldMotion.layout(_:)`, which is no animation while it's on, so the change just happens. A transition that isn't a plain fade goes through `YieldMotion.transition(_:)`, and a content transition through `YieldMotion.contentTransition(_:)`. Hover fades (colour, not place) are exempt. `ReduceMotionTests` scans `Yield/`, `Shared/` and `YieldWidget/` and fails on a `withAnimation`, `.animation`, `.transition` or `.contentTransition` that skips them
 - **VoiceOver**: each project row is one element read as a sentence ("Name, project 03. Timer running. 4 hours 25 minutes logged of 18 hours booked, 13 hours 35 minutes left"), and so is each entry. Hover-only controls (the reveal zones) are hidden from VoiceOver, and their actions are named actions on the row or entry. Figures are spoken as durations (`spokenDuration`/`spokenLeft`), never "4:25", which is read as a clock time. Hide conditionally with `AccessibilityHiddenWhen`, never `.accessibilityHidden(flag)`: `.accessibilityHidden(false)` un-hides everything inside. `PanelAccessibilityTests` reads the real tree back (`TEST_RUNNER_YIELD_ACCESSIBILITY_DUMP=path` writes it out)
 - **Notchbar**: `NotchbarBridge` publishes the menu bar readout to Notchbar, a separate app that shows menu bar items hidden behind the notch. It writes `yield.json` (the readout, plus who the time is going to) to `~/Library/Application Support/Notchbar/items/` whenever the readout changes, and at least every 100 seconds so the file stays inside its 5-minute `ttl`; it removes the file on quit and when there's no readout. The file's `action` is `yield://open`, so clicking Notchbar's row shows the panel in `MenuPopupWindow` (the same `MenuBarPanelContent`, top centre of the screen under the pointer), since the menu bar item may not be drawn at all beside a notch. The file's `activity` tells Notchbar what's going on, beyond the readout: `ambient` while a timer runs, and a `goal` for ten minutes after today's hours pass the daily target (weekly ÷ 5). It never creates that folder: without Notchbar installed, Yield leaves nothing behind. No setting of Yield's own. `NotchbarBridgeTests` points `itemsFolder` at a scratch folder, never the real one
-- **Credentials**: stored in UserDefaults (`harvestToken`, `harvestAccountId`, `forecastAccountId`); single Harvest PAT is shared with Forecast API
+- **Sign-in**: Harvest by OAuth (`OAuthService`): the browser redirects to a loopback listener on port 14739, checked by path and a per-attempt `state` (`OAuthCallback`). One access token serves both Harvest and Forecast. Tokens are in the Keychain (`KeychainHelper`); the account IDs and the token's expiry are in UserDefaults. A token within 5 minutes of expiry is refreshed before use, a 401 from the API refreshes and retries once, and a refresh token the server refuses ends the sign-in. Google Calendar is a second, optional sign-in (`GoogleAuthService`, OAuth + PKCE) on the same port. An older personal-access-token setup still works (`authMode == .pat`): its token was migrated to the Keychain, and nothing in the UI creates one now
+- **Preferences**: read and write `UserDefaults.yield`, never `UserDefaults.standard`. They are the same in the app; in a test run `.yield` is a scratch suite, because the tests are hosted in Yield.app and `.standard` there is the user's real preferences. Keys are in `DefaultsKey`. As a test host (`RuntimeEnvironment.isRunningTests`) the app also skips the refresh loop, Sparkle and the notification prompt
 
 ## Desktop Widgets
 
@@ -97,4 +125,5 @@ Invariants the script owns — **don't** reintroduce them by hand:
 
 - **Harvest** (`https://api.harvestapp.com/v2`): header `Harvest-Account-Id`
 - **Forecast** (`https://api.forecastapp.com`): header `Forecast-Account-Id`
-- Both use the same Bearer token (Harvest personal access token)
+- Both use the same Bearer token: the Harvest OAuth access token (`https://id.getharvest.com` issues it and lists the accounts)
+- **Google Calendar** (`https://www.googleapis.com/calendar/v3`): read-only, the primary calendar's events, with its own token

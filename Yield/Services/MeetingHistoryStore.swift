@@ -48,7 +48,7 @@ final class MeetingHistoryStore {
 
     private let storageKey = DefaultsKey.meetingHistory
 
-    /// Where the history lives. Production uses `.standard`; tests pass
+    /// Where the history lives. The app uses `UserDefaults.yield`; tests pass
     /// a scratch suite so fixture memories never overwrite the user's
     /// real history (see `MutedMeetingsStore` for how that happened).
     private let defaults: UserDefaults

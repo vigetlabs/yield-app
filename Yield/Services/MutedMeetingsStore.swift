@@ -22,12 +22,12 @@ final class MutedMeetingsStore {
 
     private let storageKey = DefaultsKey.mutedMeetingTitles
 
-    /// Where the list lives. Production uses `.standard`; tests pass a
+    /// Where the list lives. The app uses `UserDefaults.yield`; tests pass a
     /// scratch suite so their mutes never land in the user's real
     /// preferences. (The store used to take a `loadFromDefaults` flag
     /// that only skipped the *read* — every test save still went to
-    /// `.standard`, and since the test bundle is hosted in Yield.app,
-    /// that's the user's own list. Each test run replaced it with the
+    /// `UserDefaults.standard`, and since the test bundle is hosted in
+    /// Yield.app, that's the user's own list. Each test run replaced it with the
     /// last fixture.)
     private let defaults: UserDefaults
 

@@ -1422,8 +1422,10 @@ final class TimeComparisonViewModel {
         refreshTimer?.invalidate()
         activeRefreshTask?.cancel()
         // Soft refresh every 30 seconds: two lightweight API calls to pick up
-        // timer state changes made outside the app. Hard refresh happens on
-        // menu open and manual refresh, so no need for a periodic hard refresh.
+        // timer state changes made outside the app. A full refresh has its
+        // own triggers (launch, day or week rollover, the panel opening,
+        // wake, sign-in, the user's timer actions, Harvest coming back,
+        // Sync Now), so there is no periodic one.
         // 30s, not 60: a soft tick is two cheap Harvest calls (today's
         // entries + the running entry), so halving the interval costs
         // ~4 requests a minute against a limit of 100 per 15 seconds —
@@ -1451,7 +1453,7 @@ final class TimeComparisonViewModel {
         // A reconnect is strong evidence that prior failures were caused by
         // the now-resolved outage, so reset both the deadline and the
         // failure counter — otherwise the *next* failure would jump
-        // straight to the 15-minute backoff tier.
+        // straight to the 14-minute backoff tier.
         //
         // The disconnect side flips the offline signal the moment the OS
         // reports a (debounced) loss of path, so the menu bar shows the
@@ -1714,8 +1716,9 @@ final class TimeComparisonViewModel {
             if !idleNotificationSent {
                 idleNotificationSent = true
 
-                // Use the actual idle seconds from CGEventSource (not the threshold)
-                // since the check fires every 60s, actual idle could be beyond threshold
+                // Use the actual idle seconds from CGEventSource (not the threshold):
+                // the check runs on the minute tick, so by the time it fires the
+                // Mac may have been idle for up to a minute past the threshold.
                 let hoursAtIdleStart = Self.hoursAtIdleStart(
                     entryHours: entry.hours,
                     elapsedOffset: elapsedOffset,
@@ -4173,9 +4176,12 @@ final class TimeComparisonViewModel {
             updatePostMeetingReminder()
     }
 
-    /// Lightweight refresh: fetches today's time entries only, merges with cached
-    /// non-today entries, and rebuilds view state using cached Forecast data.
-    /// Falls back to a hard refresh if cache is empty.
+    /// Lightweight refresh: fetches today's time entries and the running
+    /// timers (two calls), merges them with the cached entries from other
+    /// days (`mergeSoftRefresh`), and rebuilds view state using cached
+    /// Forecast data. Runs a full refresh instead when the cache is empty,
+    /// when a timer from an earlier day was stopped elsewhere, and when
+    /// Harvest answers again after being marked down.
     @MainActor
     func softRefresh() async {
         guard isConfigured, timerActionsInFlight == 0 else { return }

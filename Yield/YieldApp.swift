@@ -186,7 +186,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegat
             }
         }
 
-        // Force a hard refresh when the Mac wakes from sleep. The 60s
+        // Force a hard refresh when the Mac wakes from sleep. The 30s
         // soft-refresh timer should fire on wake too, but its behavior
         // across long sleeps isn't 100% reliable — when it misses, the
         // cache stays pinned to whatever the last refresh saw before
