@@ -376,7 +376,7 @@ final class GoogleAuthService {
         request.setValue("Yield (menubar)", forHTTPHeaderField: "User-Agent")
         request.httpBody = Self.formURLEncoded(body).data(using: .utf8)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await APIClient.shortTimeoutSession.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw APIError.noData
@@ -480,7 +480,7 @@ final class GoogleAuthService {
         request.setValue("Yield (menubar)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await APIClient.shortTimeoutSession.data(for: request),
               let httpResponse = response as? HTTPURLResponse,
               (200...299).contains(httpResponse.statusCode) else {
             return

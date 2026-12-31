@@ -12,10 +12,15 @@ final class HarvestService {
         )
     }
 
-    init(tokenProvider: @escaping () async throws -> String, accountId: String) {
+    init(
+        tokenProvider: @escaping () async throws -> String,
+        freshTokenProvider: ((String) async throws -> String)? = nil,
+        accountId: String
+    ) {
         self.client = APIClient(
             baseURL: "https://api.harvestapp.com/v2",
             tokenProvider: tokenProvider,
+            freshTokenProvider: freshTokenProvider,
             accountHeader: "Harvest-Account-Id",
             accountId: accountId
         )

@@ -75,7 +75,7 @@ final class GoogleCalendarService {
         case 401, 403:
             throw APIError.unauthorized
         case 429:
-            throw APIError.rateLimited
+            throw APIError.rateLimited(retryAfter: nil)
         default:
             throw APIError.serverError(httpResponse.statusCode)
         }

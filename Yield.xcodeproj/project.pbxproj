@@ -16,6 +16,7 @@
 		0D2D9AEFC97CCA19D42340A6 /* YieldWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EF6A3FB2569D323EE3A728EC /* YieldWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0D73120A59AD0F416E8D0714 /* RunningClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 017A49C1A25FF4081A73EFEB /* RunningClock.swift */; };
 		10E63180D0EC14C6A2D1C469 /* GeneralCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D547B8B39DB2FF26BB453A75 /* GeneralCard.swift */; };
+		1140DDAF2ED8864D5589714D /* APIClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8631A46E69989C2EBED907C5 /* APIClientTests.swift */; };
 		12764D69F0D5F8224898949E /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2BD4C5582428B3456F726D2 /* DesignTokens.swift */; };
 		1581C711C6C01278186D9AD1 /* YieldApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 138C505A4936EA5B2A5B16FD /* YieldApp.swift */; };
 		1748564F456459BD31DB8023 /* WidgetPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B5D0E2EDA085D1DC1064E1 /* WidgetPublisher.swift */; };
@@ -278,6 +279,7 @@
 		7F93262C6A2A274DE932502F /* ScratchDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchDefaults.swift; sourceTree = "<group>"; };
 		816D70CD84733B4073B116A5 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		82BA76EB59241974EF71AF53 /* DropdownPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropdownPicker.swift; sourceTree = "<group>"; };
+		8631A46E69989C2EBED907C5 /* APIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientTests.swift; sourceTree = "<group>"; };
 		863C9FEC97046321A538FDF1 /* DMSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "DMSans-Regular.ttf"; sourceTree = "<group>"; };
 		8B61B37C6560A290AA56531E /* PreferencesReset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesReset.swift; sourceTree = "<group>"; };
 		8B78953DDC0FEB63661C043A /* HarvestStatusService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HarvestStatusService.swift; sourceTree = "<group>"; };
@@ -461,6 +463,7 @@
 		5E0F79F6E920FA3A036B78A8 /* YieldTests */ = {
 			isa = PBXGroup;
 			children = (
+				8631A46E69989C2EBED907C5 /* APIClientTests.swift */,
 				168140D146C953F805F0D8AE /* BudgetNotificationTests.swift */,
 				B4378EE7C390A35B88330971 /* ChartSeriesPlanTests.swift */,
 				3B40C98ACF2D67F7154868DD /* ContrastTests.swift */,
@@ -804,6 +807,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1140DDAF2ED8864D5589714D /* APIClientTests.swift in Sources */,
 				EA70B3A5695C4282ACE6316F /* BudgetNotificationTests.swift in Sources */,
 				01AE17ED00233AE6CA82B540 /* ChartSeriesPlanTests.swift in Sources */,
 				97567214461B2D95616AF3CD /* ContrastTests.swift in Sources */,

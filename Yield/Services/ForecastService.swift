@@ -12,10 +12,15 @@ final class ForecastService {
         )
     }
 
-    init(tokenProvider: @escaping () async throws -> String, accountId: String) {
+    init(
+        tokenProvider: @escaping () async throws -> String,
+        freshTokenProvider: ((String) async throws -> String)? = nil,
+        accountId: String
+    ) {
         self.client = APIClient(
             baseURL: "https://api.forecastapp.com",
             tokenProvider: tokenProvider,
+            freshTokenProvider: freshTokenProvider,
             accountHeader: "Forecast-Account-Id",
             accountId: accountId
         )

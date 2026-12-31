@@ -193,10 +193,18 @@ final class OAuthService {
                 if self.harvestAccountId == nil || self.forecastAccountId == nil {
                     try await self.fetchAccountIds()
                 }
+                guard self.harvestAccountId != nil, self.forecastAccountId != nil else {
+                    throw SignInError.noAccount
+                }
 
                 await self.fetchUserName()
             } catch {
-                self.authError = "Failed to exchange authorization code: \(error.localizedDescription)"
+                // Tokens without account IDs are no sign-in: Settings
+                // said "connected" while the panel asked to sign in, and
+                // nothing said why. Undo it and say what went wrong.
+                self.signOut()
+                self.authError = (error as? SignInError)?.message
+                    ?? "Sign-in didn't finish: \(error.localizedDescription)"
             }
             self.isAuthenticating = false
             await AppState.shared.viewModel.refresh()
@@ -222,7 +230,47 @@ final class OAuthService {
         })
     }
 
+    private enum SignInError: Error {
+        case noAccount
+        case accountLookupFailed(Int)
+
+        var message: String {
+            switch self {
+            case .noAccount:
+                return "Signed in, but this login has no Harvest account Yield can use."
+            case .accountLookupFailed(let status):
+                return "Signed in, but Harvest wouldn't list your accounts (HTTP \(status)). Try again."
+            }
+        }
+    }
+
     // MARK: - Token Management
+
+    /// When a token was last renewed because the API refused it.
+    private var lastForcedRefresh: Date?
+
+    /// A new access token to replace `staleToken`, which the API just
+    /// refused with a 401 (`APIClient` calls this, then retries once).
+    ///
+    /// If the stored token is already a different one, another request
+    /// got there first and that token is the answer. Otherwise it is
+    /// renewed, at most once a minute: a 401 that a new token doesn't
+    /// cure (a wrong account ID, say) must not turn every request into a
+    /// token request. A refresh token Harvest refuses ends the sign-in,
+    /// as it does on the ordinary path.
+    func refreshAccessToken(replacing staleToken: String) async throws -> String {
+        guard let current = KeychainHelper.load(key: "accessToken") else {
+            throw APIError.notConfigured
+        }
+        if current != staleToken { return current }
+        if refreshTask != nil { return try await refreshToken() }
+        if let last = lastForcedRefresh, Date().timeIntervalSince(last) < 60 {
+            throw APIError.unauthorized
+        }
+        lastForcedRefresh = Date()
+        LogStore.shared.log("Harvest refused the access token; renewing it.", category: .warning)
+        return try await refreshToken()
+    }
 
     func getAccessToken() async throws -> String {
         guard let token = KeychainHelper.load(key: "accessToken") else {
@@ -340,7 +388,7 @@ final class OAuthService {
         request.setValue("Yield (menubar)", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONEncoder().encode(body)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await APIClient.shortTimeoutSession.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw APIError.noData
@@ -400,11 +448,14 @@ final class OAuthService {
         request.setValue("Yield (menubar)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await APIClient.shortTimeoutSession.data(for: request)
 
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200...299).contains(httpResponse.statusCode) else {
-            return
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.noData
+        }
+        // This used to return quietly, leaving the sign-in half made.
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw SignInError.accountLookupFailed(httpResponse.statusCode)
         }
 
         let decoder = JSONDecoder()

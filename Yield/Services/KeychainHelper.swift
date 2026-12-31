@@ -9,31 +9,21 @@ enum KeychainHelper {
     static func save(key: String, value: String) throws {
         guard let data = value.data(using: .utf8) else { return }
 
-        // Delete any existing item first
-        delete(key: key)
-
-        // Try Data Protection Keychain first (no per-app ACLs, uses team ID)
-        let dpQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked,
-            kSecUseDataProtectionKeychain as String: true,
-        ]
-
-        var status = SecItemAdd(dpQuery as CFDictionary, nil)
-
-        if status != errSecSuccess {
-            // Fall back to legacy keychain
-            let legacyQuery: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: key,
-                kSecValueData as String: data,
-                kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked,
-            ]
-            status = SecItemAdd(legacyQuery as CFDictionary, nil)
+        // The item is updated where it is, and only added when there is
+        // none. This used to delete the old item and then add the new
+        // one: when the add failed (the keychain locked as the Mac went
+        // to sleep), the old token was already gone, and a failed token
+        // refresh became a sign-out.
+        //
+        // Data Protection Keychain first (no per-app ACLs, uses team
+        // ID), then the legacy keychain.
+        var status = upsert(key: key, data: data, dataProtection: true)
+        if status == errSecSuccess {
+            // An older copy in the legacy keychain would be found again
+            // if this one were ever lost.
+            deleteFromKeychain(key: key, dataProtection: false)
+        } else {
+            status = upsert(key: key, data: data, dataProtection: false)
         }
 
         guard status == errSecSuccess else {
@@ -81,6 +71,25 @@ enum KeychainHelper {
     }
 
     // MARK: - Private
+
+    /// Set the item's value, adding the item if it isn't there yet.
+    private static func upsert(key: String, data: Data, dataProtection: Bool) -> OSStatus {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+        ]
+        if dataProtection {
+            query[kSecUseDataProtectionKeychain as String] = true
+        }
+
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+
+        query[kSecValueData as String] = data
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+        return SecItemAdd(query as CFDictionary, nil)
+    }
 
     private static func loadFromKeychain(key: String, dataProtection: Bool) -> String? {
         var query: [String: Any] = [

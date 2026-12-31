@@ -1395,9 +1395,12 @@ final class TimeComparisonViewModel {
                 return nil
             }
             let tokenProvider: () async throws -> String = { try await oAuth.getAccessToken() }
+            let freshTokenProvider: (String) async throws -> String = {
+                try await oAuth.refreshAccessToken(replacing: $0)
+            }
             return (
-                HarvestService(tokenProvider: tokenProvider, accountId: harvestId),
-                ForecastService(tokenProvider: tokenProvider, accountId: forecastId)
+                HarvestService(tokenProvider: tokenProvider, freshTokenProvider: freshTokenProvider, accountId: harvestId),
+                ForecastService(tokenProvider: tokenProvider, freshTokenProvider: freshTokenProvider, accountId: forecastId)
             )
         case .pat:
             guard let token = Self.legacyHarvestToken(),
@@ -4290,6 +4293,11 @@ final class TimeComparisonViewModel {
             guard session == sessionGeneration else { return }
             noteFetchFailed(error)
             scheduleSoftRefreshBackoff()
+            // Asked to wait: wait at least that long (15 minutes at most).
+            if case APIError.rateLimited(let retryAfter?) = error {
+                let until = Date().addingTimeInterval(min(retryAfter, 15 * 60))
+                softRefreshBackoffUntil = max(softRefreshBackoffUntil ?? until, until)
+            }
             noteSoftRefreshFailure(error)
         }
     }
