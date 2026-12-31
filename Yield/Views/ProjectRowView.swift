@@ -381,12 +381,14 @@ struct ProjectRowView: View {
         return ProjectTaskHistoryStore.shared.bestTask(forProjectId: projectId)
     }
 
-    /// Full natural width of the action bar: 22pt per button, 4pt
-    /// spacing between, +4pt leading padding.
+    /// Full natural width of the action bar: one slot per button, 4pt
+    /// spacing between, +4pt leading padding. The slot follows the text
+    /// size, as the buttons in it do: at a fixed 22pt the zone was
+    /// narrower than its buttons at Large and Larger, and clipped them.
     private var quickActionsFullWidth: CGFloat {
         let n = quickActionCount
         guard n > 0 else { return 0 }
-        return CGFloat(n) * 22 + CGFloat(max(n - 1, 0)) * 4 + 4
+        return CGFloat(n) * YieldDimensions.sized(22) + CGFloat(max(n - 1, 0)) * 4 + 4
     }
 
     /// Three-stage reveal width for the right-side zone:
@@ -396,7 +398,7 @@ struct ProjectRowView: View {
     private var rightZoneWidth: CGFloat {
         guard hasOverflowActions else { return 0 }
         if isActionZoneHovered { return quickActionsFullWidth }
-        if isHovered { return 22 }
+        if isHovered { return YieldDimensions.sized(22) }
         return 0
     }
 
@@ -636,6 +638,8 @@ struct SegmentedProgressBarView: View {
     /// sweep" on each open without playing the animation in reverse when
     /// the drawer collapses (clipped content doesn't need to animate).
     @State private var fillProgress: Double = 0
+    /// The pending reset of the fill after the drawer closes.
+    @State private var fillResetTask: Task<Void, Never>?
 
     /// One cell of the grid: the day's shown (capped) hours, split into
     /// the portion within budget (under color) and the portion past it
@@ -721,6 +725,10 @@ struct SegmentedProgressBarView: View {
         .accessibilityLabel("Time by day")
         .accessibilityValue(accessibilitySummary)
         .onChange(of: isDrawerExpanded) { _, expanded in
+            // Reopened before the last close's reset ran: without this
+            // it emptied the bars a moment after they had filled.
+            fillResetTask?.cancel()
+            fillResetTask = nil
             if expanded {
                 withAnimation(YieldMotion.layout(.easeOut(duration: 0.6).delay(0.1))) {
                     fillProgress = 1
@@ -730,8 +738,9 @@ struct SegmentedProgressBarView: View {
                 // before snapping the fill back to 0, so the bar stays
                 // visible during the close and the reset happens while
                 // the drawer is already clipped out of view.
-                Task { @MainActor in
+                fillResetTask = Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(250))
+                    guard !Task.isCancelled else { return }
                     fillProgress = 0
                 }
             }

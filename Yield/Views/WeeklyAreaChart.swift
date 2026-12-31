@@ -184,7 +184,9 @@ struct WeeklyAreaChart: View {
     /// day; the tooltip sits beside that day's rule, clamped to the plot.
     @ViewBuilder
     private func hoverLayer(proxy: ChartProxy, geo: GeometryProxy) -> some View {
-        let plot = geo[proxy.plotFrame!]
+        // No plot frame yet (the chart hasn't laid out): an empty rect,
+        // which no hover location falls inside.
+        let plot = proxy.plotFrame.map { geo[$0] } ?? .zero
         ZStack(alignment: .topLeading) {
             Rectangle()
                 .fill(Color.clear)

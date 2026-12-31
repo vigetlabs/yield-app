@@ -22,6 +22,11 @@ struct NewTimerFormView: View {
 
     @State private var allProjects: [TimeComparisonViewModel.TimerProjectOption] = []
     @State private var isLoadingProjects = true
+    /// Why the project list couldn't be loaded, when it couldn't.
+    @State private var projectsLoadError: String?
+    /// The day the form last settled its date on (`yyyy-MM-dd`); see
+    /// `staleSpentDateNeedsReset`.
+    @State private var formDay = DateHelpers.dateFormatter.string(from: Date())
     /// Pre-grouped + sorted version of `allProjects` for the project
     /// dropdown. Built once when `allProjects` loads — the grouping
     /// and per-group sort would otherwise run on every body pass
@@ -294,6 +299,18 @@ struct NewTimerFormView: View {
                     .transition(.opacity)
             }
         }
+        // The panel stays alive while it's closed, and this form with
+        // it. Left open overnight, it came back still set to "today" as
+        // of yesterday, and the time went on the wrong day.
+        .onChange(of: AppState.shared.isPanelOpen) { _, isOpen in
+            guard isOpen, !isEditing, !isIdleMove, !isTimerMove else { return }
+            let today = DateHelpers.dateFormatter.string(from: Date())
+            if Self.staleSpentDateNeedsReset(spentDay: spentDateString, formDay: formDay, today: today) {
+                spentDate = Date()
+                refreshDuplicateConfirm()
+            }
+            formDay = today
+        }
         // Setup lives on the Group (not formBody) so projects start
         // loading even when the form opens directly on the calendar
         // picker — `applyCalendarEvent`'s meeting-history auto-select
@@ -419,6 +436,10 @@ struct NewTimerFormView: View {
                 // combos, each one tap away.
                 if let unselectableProjectName {
                     unassignedBanner(projectName: unselectableProjectName)
+                }
+
+                if let projectsLoadError {
+                    projectsLoadErrorBanner(projectsLoadError)
                 }
 
                 if let move = timerMove {
@@ -1032,8 +1053,11 @@ struct NewTimerFormView: View {
         isLoadingProjects = true
         do {
             allProjects = try await viewModel.fetchAllProjects()
+            projectsLoadError = nil
         } catch {
-            allProjects = []
+            // Keep a list that loaded earlier: a failed retry shouldn't
+            // empty the picker.
+            projectsLoadError = error.localizedDescription
         }
         projectGroupsCache = Self.buildProjectGroups(from: allProjects)
         isLoadingProjects = false
@@ -1288,6 +1312,43 @@ struct NewTimerFormView: View {
         .padding(12)
         .background(YieldStatusColors.warning.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: YieldRadius.card))
+    }
+
+    /// The project list didn't load. Without this the picker just came
+    /// up empty, as it does for someone with no projects, and there was
+    /// nothing to say why or to try again with.
+    private func projectsLoadErrorBanner(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(YieldFonts.system(size: 11))
+                .foregroundStyle(YieldStatusColors.warning)
+                .accessibilityHidden(true)
+            Text("Couldn't load your projects. \(message)")
+                .font(YieldFonts.label(11))
+                .foregroundStyle(YieldColors.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Try again") {
+                Task { await loadProjects() }
+            }
+            .buttonStyle(.plain)
+            .font(YieldFonts.label(11))
+            .foregroundStyle(YieldColors.textPrimary)
+            .underline()
+            .disabled(isLoadingProjects)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(YieldStatusColors.warning.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: YieldRadius.card))
+    }
+
+    /// Whether the form's date should move to today as the panel
+    /// reopens: the day has changed since the form settled on its date,
+    /// and that date is the day it was then, which is to say "today" as
+    /// it was. A day the user picked themselves is left alone.
+    static func staleSpentDateNeedsReset(spentDay: String, formDay: String, today: String) -> Bool {
+        formDay != today && spentDay == formDay
     }
 
     /// Compact context line for timer-move mode: where the time is

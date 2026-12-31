@@ -34,4 +34,20 @@ final class EntryEditHoursTests: XCTestCase {
     func test_emptyField_sendsNothing() {
         XCTAssertNil(hoursToSave(entered: 0, original: 1.5))
     }
+
+    // MARK: - A form left open overnight
+
+    /// Still on "today" as of yesterday: move it to today.
+    func test_formStillOnYesterdaysToday_isReset() {
+        XCTAssertTrue(NewTimerFormView.staleSpentDateNeedsReset(spentDay: "2026-12-30", formDay: "2026-12-30", today: "2026-12-31"))
+    }
+
+    func test_sameDay_isLeftAlone() {
+        XCTAssertFalse(NewTimerFormView.staleSpentDateNeedsReset(spentDay: "2026-12-31", formDay: "2026-12-31", today: "2026-12-31"))
+    }
+
+    /// A day the user picked themselves stays picked.
+    func test_aChosenDay_isLeftAlone() {
+        XCTAssertFalse(NewTimerFormView.staleSpentDateNeedsReset(spentDay: "2026-12-28", formDay: "2026-12-30", today: "2026-12-31"))
+    }
 }

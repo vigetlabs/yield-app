@@ -260,4 +260,22 @@ final class WidgetRenderTests: XCTestCase {
         }
         try png.write(to: url)
     }
+
+    // MARK: - A snapshot the widget can't read
+
+    func test_noFile_isNotASnapshot() {
+        guard case .none = WidgetSnapshotStore.state(from: nil) else { return XCTFail() }
+    }
+
+    /// Written by another version of Yield. Not "connect Harvest": the
+    /// user is signed in.
+    func test_undecodableFile_isUnreadable_notSignedOut() {
+        guard case .unreadable = WidgetSnapshotStore.state(from: Data(#"{"version": 99}"#.utf8)) else { return XCTFail() }
+        guard case .unreadable = WidgetSnapshotStore.state(from: Data("not json".utf8)) else { return XCTFail() }
+    }
+
+    func test_goodFile_isASnapshot() throws {
+        let data = try JSONEncoder().encode(WidgetSnapshot.placeholder)
+        guard case .snapshot = WidgetSnapshotStore.state(from: data) else { return XCTFail() }
+    }
 }

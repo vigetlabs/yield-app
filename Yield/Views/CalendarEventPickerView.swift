@@ -9,6 +9,7 @@ import SwiftUI
 /// MenuBarExtra panels can't host either) so the panel reflows to
 /// the picker's natural height.
 struct CalendarEventPickerView: View {
+    @Environment(\.panelScreenVisibleHeight) private var panelScreenVisibleHeight
     let viewModel: TimeComparisonViewModel
     /// "Add Time" — apply the event's duration + title to the form.
     /// Also the whole-row tap action.
@@ -218,11 +219,11 @@ struct CalendarEventPickerView: View {
             .onAppear {
                 // Land the user at "now" (or the first event when the
                 // day hasn't started) instead of the top of a timeline
-                // that may begin hours ago.
-                if timeline.containsNow {
-                    proxy.scrollTo(DayTimeline.nowLineID, anchor: .center)
-                } else if let first = timeline.blocks.first {
-                    proxy.scrollTo(first.id, anchor: .top)
+                // that may begin hours ago. After this pass, so the
+                // canvas has been laid out and has somewhere to scroll.
+                let anchor: UnitPoint = timeline.containsNow ? .center : .top
+                DispatchQueue.main.async {
+                    proxy.scrollTo(DayTimeline.scrollAnchorID, anchor: anchor)
                 }
             }
         }
@@ -268,6 +269,20 @@ struct CalendarEventPickerView: View {
                     .offset(y: timeline.yForNow - 3)
                     .id(DayTimeline.nowLineID)
                 }
+
+                // Where the list opens: a 1pt marker laid out at that
+                // height. The blocks and the now line are placed with
+                // `.offset`, which moves what is drawn and leaves the
+                // frame at the top of the canvas, so scrolling to one
+                // of them went to the top.
+                if let y = timeline.openingY {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: max(y, 0))
+                        Color.clear.frame(height: 1).id(DayTimeline.scrollAnchorID)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
             }
         }
         .frame(height: timeline.canvasHeight)
@@ -302,7 +317,7 @@ struct CalendarEventPickerView: View {
     /// protects the very first frame before `NSScreen.main` is
     /// meaningful.
     private var maxListHeight: CGFloat {
-        let visible = NSScreen.main?.visibleFrame.height ?? 800
+        let visible = panelScreenVisibleHeight ?? NSScreen.main?.visibleFrame.height ?? 800
         return max(300, visible - 48)
     }
 
@@ -349,6 +364,7 @@ struct DayTimeline {
     /// Calendar.app).
     static let minBlockHeight: CGFloat = 28
     static let nowLineID = "day-timeline-now"
+    static let scrollAnchorID = "day-timeline-opening"
 
     struct Block: Identifiable {
         let event: CalendarEvent
@@ -441,6 +457,13 @@ struct DayTimeline {
     }
 
     var yForNow: CGFloat { y(for: Date()) }
+
+    /// How far down the list should open: at now, or at the first
+    /// event on a day that hasn't reached it (or isn't today).
+    var openingY: CGFloat? {
+        if containsNow { return yForNow }
+        return blocks.map(\.event.start).min().map(y(for:))
+    }
 
     /// One mark per hour boundary across the span, inclusive.
     var hourMarks: [HourMark] {

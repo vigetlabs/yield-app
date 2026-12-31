@@ -31,6 +31,8 @@ import WidgetKit
 struct TimerWidgetView: View {
     let snapshot: WidgetSnapshot?
     let date: Date
+    /// There is a snapshot, but not one this widget can read.
+    var unreadable = false
 
     var body: some View {
         if let snapshot {
@@ -68,7 +70,7 @@ struct TimerWidgetView: View {
                 }
             }
         } else {
-            NotConnected()
+            NotConnected(unreadable: unreadable)
         }
     }
 }
@@ -81,6 +83,8 @@ struct WeekWidgetView: View {
     let snapshot: WidgetSnapshot?
     let date: Date
     let size: Size
+    /// There is a snapshot, but not one this widget can read.
+    var unreadable = false
 
     var body: some View {
         if let snapshot {
@@ -89,7 +93,7 @@ struct WeekWidgetView: View {
             case .large: large(snapshot)
             }
         } else {
-            NotConnected()
+            NotConnected(unreadable: unreadable)
         }
     }
 
@@ -303,6 +307,14 @@ private struct TimedState {
         return left < 0 ? "\(abs(left).formattedColon) over" : "\(left.formattedColon) left this week"
     }
 
+    /// `shortDetail` as VoiceOver should say it: "7 hours 35 minutes
+    /// left this week". The colon form is read as a clock time.
+    var spokenDetail: String {
+        guard booked > 0 else { return isPaused ? "no booking" : "no booking this week" }
+        let left = booked - logged
+        return left < 0 ? "\(left.spokenDuration) over" : "\(left.spokenDuration) left this week"
+    }
+
     /// The state's sentence, beside the large widget's ring.
     var sentence: String {
         guard booked > 0 else { return "This project has no booking this week." }
@@ -394,7 +406,7 @@ private struct RingDial: View {
     }
 
     private var accessibilityText: String {
-        "\(timed.elapsed.formattedColon) \(timed.isPaused ? "paused" : "running") on \(timed.projectName), \(timed.shortDetail)"
+        "\(timed.elapsed.spokenDuration), \(timed.isPaused ? "paused" : "running") on \(timed.projectName), \(timed.spokenDetail)"
     }
 }
 
@@ -421,7 +433,7 @@ private struct WeekRing: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This week \(week.formattedColon) of \(snapshot.weekBudget.formattedColon)")
+        .accessibilityLabel("This week, \(week.spokenDuration) of \(snapshot.weekBudget.spokenDuration)")
     }
 }
 
@@ -556,6 +568,9 @@ private struct TodayFigure: View {
 private struct StatCell: View {
     let title: String
     let value: String
+    /// The figures as VoiceOver should say them: durations, where
+    /// `value` and `detail` are written "4:25".
+    let spoken: String
     let detail: String
     let fraction: Double
     let colour: Color
@@ -581,7 +596,7 @@ private struct StatCell: View {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CellFill()))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title) \(value) \(detail)")
+        .accessibilityLabel("\(title), \(spoken)")
     }
 }
 
@@ -592,6 +607,7 @@ private struct TodayCell: View {
     var body: some View {
         let today = snapshot.todayHours(at: date)
         StatCell(title: "Today", value: today.formattedColon,
+                 spoken: "\(today.spokenDuration) of \(snapshot.dailyTarget.spokenDuration)",
                  detail: "of \(snapshot.dailyTarget.formattedColon)",
                  fraction: today / max(snapshot.dailyTarget, 0.01),
                  colour: YieldColors.greenAccent)
@@ -605,6 +621,7 @@ private struct WeekCell: View {
     var body: some View {
         let week = snapshot.weekHours(at: date)
         StatCell(title: "This week", value: week.formattedColon,
+                 spoken: "\(week.spokenDuration) of \(snapshot.weekBudget.spokenDuration)",
                  detail: "of \(snapshot.weekBudget.formattedColon)",
                  fraction: week / max(snapshot.weekBudget, 0.01),
                  colour: week > snapshot.weekBudget ? YieldStatusColors.over : YieldColors.greenAccent)
@@ -657,7 +674,7 @@ private struct TodayBar: View {
             .frame(height: 4)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Today \(total.formattedColon) of \(snapshot.dailyTarget.formattedColon)")
+        .accessibilityLabel("Today, \(total.spokenDuration) of \(snapshot.dailyTarget.spokenDuration)")
     }
 }
 
@@ -703,7 +720,7 @@ private struct EntryRow: View {
                 .layoutPriority(1)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(entry.projectName), \(entry.taskName), \(hours.formattedColon)\(entry.isRunning ? ", running" : "")")
+        .accessibilityLabel("\(entry.projectName), \(entry.taskName), \(hours.spokenDuration)\(entry.isRunning ? ", running" : "")")
     }
 }
 
@@ -771,7 +788,7 @@ private struct StackedWeek: View {
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(day.label), \(totals[index].formattedColon)")
+                .accessibilityLabel("\(day.label), \(totals[index].spokenDuration)")
             }
         }
     }
@@ -985,13 +1002,17 @@ private struct ButtonFace: View {
 // MARK: - Small pieces
 
 private struct NotConnected: View {
+    /// Signed in, but the snapshot is in a form this widget can't read.
+    /// Opening Yield writes it again.
+    var unreadable = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "leaf")
                 .font(.system(size: 18))
                 .foregroundStyle(YieldColors.greenAccent)
             Spacer(minLength: 0)
-            Text("Open Yield and connect Harvest.")
+            Text(unreadable ? "Open Yield to update this widget." : "Open Yield and connect Harvest.")
                 .font(YieldFonts.rowSubtitle)
                 .foregroundStyle(YieldColors.textSecondary)
         }

@@ -30,10 +30,12 @@ enum NotchbarBridge {
     }
 
     private static var lastAlert: Alert?
+    /// The id of the alert in the file as it now stands on disk.
+    private static var alertOnDisk: String?
 
     /// Whether Notchbar is running with a notch to draw on: it keeps a marker file beside its
-    /// items folder while it can show alerts.
-    private static var notchbarPresents: Bool {
+    /// items folder while it can show alerts. A variable so tests can answer for it.
+    static var notchbarPresents: () -> Bool = {
         let marker = itemsFolder.deletingLastPathComponent().appending(path: "presenting")
         return FileManager.default.fileExists(atPath: marker.path)
             && !NSRunningApplication.runningApplications(withBundleIdentifier: "com.jeremyfields.Notchbar").isEmpty
@@ -42,11 +44,21 @@ enum NotchbarBridge {
     /// Hands an alert to Notchbar. True when Notchbar will show it, so the caller can skip its own
     /// notification; false (Notchbar missing, quit, or without a notch) means announce it yourself.
     static func announce(_ alert: Alert, _ viewModel: TimeComparisonViewModel) -> Bool {
-        guard folder != nil, notchbarPresents else { return false }
+        guard folder != nil, notchbarPresents() else { return false }
+        let previous = lastAlert
         lastAlert = alert
         publish(viewModel)
-        // Nothing was written if there's no readout to publish (signed out).
-        return lastWritten != nil
+        // True only if the file on disk carries this alert. It used to
+        // be "something was encoded", which was also so when the write
+        // failed or there was no readout to publish: the caller then
+        // skipped its own notification, and the alert was shown nowhere.
+        guard alertOnDisk == alert.id else {
+            // The caller announces it now. Don't hand it to Notchbar as
+            // well when a later write goes through.
+            lastAlert = previous
+            return false
+        }
+        return true
     }
 
     private struct Payload: Encodable {
@@ -193,6 +205,7 @@ enum NotchbarBridge {
         lastWriteDate = now
         do {
             try data.write(to: folder.appending(path: fileName), options: .atomic)
+            alertOnDisk = payload.alert?.id
         } catch {
             LogStore.shared.log("Couldn't publish to Notchbar: \(error.localizedDescription)", category: .warning)
         }
@@ -202,6 +215,7 @@ enum NotchbarBridge {
     /// straight away.
     static func remove() {
         lastWritten = nil
+        alertOnDisk = nil
         lastReading = nil
         goalReached = nil
         guard let folder else { return }

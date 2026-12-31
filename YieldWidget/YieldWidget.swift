@@ -12,7 +12,7 @@ struct YieldWidgetBundle: WidgetBundle {
 struct TimerWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetSnapshotStore.timerKind, provider: SnapshotProvider()) { entry in
-            TimerWidgetView(snapshot: entry.snapshot, date: entry.date)
+            TimerWidgetView(snapshot: entry.snapshot, date: entry.date, unreadable: entry.unreadable)
                 .widgetBackground(entry)
         }
         .configurationDisplayName("Timer")
@@ -39,7 +39,8 @@ private struct WeekWidgetEntryView: View {
 
     var body: some View {
         WeekWidgetView(snapshot: entry.snapshot, date: entry.date,
-                       size: family == .systemLarge ? .large : .medium)
+                       size: family == .systemLarge ? .large : .medium,
+                       unreadable: entry.unreadable)
     }
 }
 
@@ -55,6 +56,8 @@ struct SnapshotEntry: TimelineEntry {
     let date: Date
     /// `nil`: not signed in, or Yield hasn't loaded yet.
     let snapshot: WidgetSnapshot?
+    /// There is a snapshot file, but this widget can't read it.
+    var unreadable = false
 }
 
 struct SnapshotProvider: TimelineProvider {
@@ -63,17 +66,22 @@ struct SnapshotProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-        let snapshot = Self.apply(WidgetSnapshotStore.load())
+        let (loaded, unreadable) = Self.load()
+        let snapshot = Self.apply(loaded)
         // The widget gallery shows sample data rather than an empty state.
-        completion(SnapshotEntry(date: .now, snapshot: snapshot ?? (context.isPreview ? Self.apply(.placeholder) : nil)))
+        completion(SnapshotEntry(date: .now,
+                                 snapshot: snapshot ?? (context.isPreview ? Self.apply(.placeholder) : nil),
+                                 unreadable: unreadable && !context.isPreview))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        let snapshot = Self.apply(WidgetSnapshotStore.load())
+        let (loaded, unreadable) = Self.load()
+        let snapshot = Self.apply(loaded)
         let now = Date()
         guard let timer = snapshot?.timer else {
             // Nothing changes on its own; the app reloads us when it does.
-            completion(Timeline(entries: [SnapshotEntry(date: now, snapshot: snapshot)], policy: .never))
+            completion(Timeline(entries: [SnapshotEntry(date: now, snapshot: snapshot, unreadable: unreadable)],
+                                policy: .never))
             return
         }
         // A timer runs: an entry at each turnover of its minute for the
@@ -86,6 +94,14 @@ struct SnapshotProvider: TimelineProvider {
             entries.append(SnapshotEntry(date: next, snapshot: snapshot))
         }
         completion(Timeline(entries: entries, policy: .atEnd))
+    }
+
+    private static func load() -> (WidgetSnapshot?, unreadable: Bool) {
+        switch WidgetSnapshotStore.loadState() {
+        case .snapshot(let snapshot): return (snapshot, false)
+        case .none: return (nil, false)
+        case .unreadable: return (nil, true)
+        }
     }
 
     /// Draw in the theme and contrast the app is using, with status

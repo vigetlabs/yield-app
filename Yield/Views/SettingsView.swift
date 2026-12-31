@@ -9,6 +9,7 @@ struct SettingsView: View {
     /// resolve `(projectId, taskId)` pairs to human-readable names.
     @State private var allProjects: [TimeComparisonViewModel.TimerProjectOption] = []
     @State private var isLoadingProjects = false
+    @Environment(\.panelScreenVisibleHeight) private var panelScreenVisibleHeight
 
     /// Cap on the cards' scroll area so the Settings panel can't
     /// grow past the screen's visible frame on short displays. The
@@ -16,7 +17,7 @@ struct SettingsView: View {
     /// room. The `400` floor protects the very first frame before
     /// `NSScreen.main` is meaningful.
     private var settingsContentMaxHeight: CGFloat {
-        let visible = NSScreen.main?.visibleFrame.height ?? 800
+        let visible = panelScreenVisibleHeight ?? NSScreen.main?.visibleFrame.height ?? 800
         return max(400, visible - 48)
     }
 

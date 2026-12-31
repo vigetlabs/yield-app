@@ -194,6 +194,7 @@ struct MenuBarContentView: View {
             }
         }
         .frame(width: YieldDimensions.panelWidth)
+        .environment(\.panelScreenVisibleHeight, screenVisibleHeight)
         .background(YieldColors.background)
         .background(OpaqueMenuBarPanel(onVisibleHeightChange: { height in
             if height != screenVisibleHeight {
@@ -631,6 +632,26 @@ struct MenuBarContentView: View {
         .padding(.vertical, 16)
     }
 
+}
+
+// MARK: - The panel's screen
+
+/// The visible height of the screen the panel is on, measured from the
+/// panel's own window. Settings and the calendar picker cap their
+/// height with it; they used `NSScreen.main`, which is the screen with
+/// keyboard focus and not necessarily the one the panel opened on, so
+/// on a second, shorter display they could run off the bottom. nil
+/// outside the panel (the new-timer window), where `NSScreen.main` is
+/// the fallback.
+private struct PanelScreenVisibleHeightKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
+extension EnvironmentValues {
+    var panelScreenVisibleHeight: CGFloat? {
+        get { self[PanelScreenVisibleHeightKey.self] }
+        set { self[PanelScreenVisibleHeightKey.self] = newValue }
+    }
 }
 
 // MARK: - Opaque Panel Background

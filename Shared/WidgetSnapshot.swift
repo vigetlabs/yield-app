@@ -225,8 +225,14 @@ enum WidgetSharedContainer {
     }
 
     static func read<T: Decodable>(_ type: T.Type, from name: String) -> T? {
-        guard let url = url(name), let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = data(name) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+
+    /// The file's bytes, or nil when there is no such file.
+    static func data(_ name: String) -> Data? {
+        guard let url = url(name) else { return nil }
+        return try? Data(contentsOf: url)
     }
 
     static func write<T: Encodable>(_ value: T?, to name: String) {
@@ -250,6 +256,26 @@ enum WidgetSnapshotStore {
 
     static func load() -> WidgetSnapshot? {
         WidgetSharedContainer.read(WidgetSnapshot.self, from: file)
+    }
+
+    /// What the widget has to go on.
+    enum Loaded {
+        case snapshot(WidgetSnapshot)
+        /// No file: signed out, or Yield hasn't run yet.
+        case none
+        /// A file the widget can't read: written by a different version
+        /// of Yield from the one this widget came with. That used to
+        /// look the same as `none`, so the widget told someone who was
+        /// signed in to connect Harvest.
+        case unreadable
+    }
+
+    static func loadState() -> Loaded { state(from: WidgetSharedContainer.data(file)) }
+
+    static func state(from data: Data?) -> Loaded {
+        guard let data else { return .none }
+        guard let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data) else { return .unreadable }
+        return .snapshot(snapshot)
     }
 
     /// `nil` clears it: signed out.

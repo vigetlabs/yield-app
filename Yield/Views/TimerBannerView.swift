@@ -502,8 +502,10 @@ struct TimerBannerView: View {
     ///   - Neither        → 0
     private var actionZoneWidth: CGFloat {
         guard hasTimer else { return 0 }
-        if isActionZoneHovered { return 3 * 22 + 2 * 4 + 4 }
-        if isHovered { return 22 }
+        // The slot follows the text size, as the buttons in it do.
+        let slot = YieldDimensions.sized(22)
+        if isActionZoneHovered { return 3 * slot + 2 * 4 + 4 }
+        if isHovered { return slot }
         return 0
     }
 

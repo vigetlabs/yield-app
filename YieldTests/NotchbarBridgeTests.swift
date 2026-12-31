@@ -9,11 +9,13 @@ import XCTest
 @MainActor
 final class NotchbarBridgeTests: XCTestCase {
     private var realFolder: URL!
+    private var realPresents: (() -> Bool)!
     private var folder: URL!
     private var file: URL { folder.appending(path: "yield.json") }
 
     override func setUp() async throws {
         realFolder = NotchbarBridge.itemsFolder
+        realPresents = NotchbarBridge.notchbarPresents
         folder = FileManager.default.temporaryDirectory
             .appending(path: "yield-notchbar-tests-\(UUID().uuidString)/items", directoryHint: .isDirectory)
         NotchbarBridge.itemsFolder = folder
@@ -25,6 +27,7 @@ final class NotchbarBridgeTests: XCTestCase {
         NotchbarBridge.remove()
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
         NotchbarBridge.itemsFolder = realFolder
+        NotchbarBridge.notchbarPresents = realPresents
     }
 
     // MARK: - Fixtures
@@ -237,5 +240,48 @@ final class NotchbarBridgeTests: XCTestCase {
         NotchbarBridge.publish(vm, now: start.addingTimeInterval(1))
 
         XCTAssertTrue(fileExists)
+    }
+
+    // MARK: - Alerts
+
+    private func alert(_ id: String) -> NotchbarBridge.Alert {
+        NotchbarBridge.Alert(id: id, text: "Time's up", detail: nil, actions: [])
+    }
+
+    func test_announce_isShownWhenTheFileCarriesTheAlert() throws {
+        try installNotchbar()
+        NotchbarBridge.notchbarPresents = { true }
+
+        XCTAssertTrue(NotchbarBridge.announce(alert("a1"), loadedVM()))
+
+        let written = try XCTUnwrap(try published()["alert"] as? [String: Any])
+        XCTAssertEqual(written["id"] as? String, "a1")
+    }
+
+    /// The caller skips its own notification on true, so a write that
+    /// failed must not count: the alert would be shown nowhere.
+    func test_announce_isNotShownWhenTheWriteFails() throws {
+        try installNotchbar()
+        NotchbarBridge.notchbarPresents = { true }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+
+        XCTAssertFalse(NotchbarBridge.announce(alert("a2"), loadedVM()))
+        XCTAssertFalse(fileExists)
+    }
+
+    /// Signed out, or nothing loaded: there's no readout, so no file.
+    func test_announce_isNotShownWhenThereIsNoReadout() throws {
+        try installNotchbar()
+        NotchbarBridge.notchbarPresents = { true }
+
+        XCTAssertFalse(NotchbarBridge.announce(alert("a3"), TimeComparisonViewModel()))
+    }
+
+    func test_announce_isNotShownWithoutNotchbarPresenting() throws {
+        try installNotchbar()
+        NotchbarBridge.notchbarPresents = { false }
+
+        XCTAssertFalse(NotchbarBridge.announce(alert("a4"), loadedVM()))
     }
 }
