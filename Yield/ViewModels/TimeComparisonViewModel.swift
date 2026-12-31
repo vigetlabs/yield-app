@@ -3277,9 +3277,10 @@ final class TimeComparisonViewModel {
         }
     }
 
-    /// Update an existing time entry's project, task, hours, and/or notes
+    /// Update an existing time entry's project, task, hours, and/or notes.
+    /// Nil `hours` leaves the entry's hours as Harvest has them.
     @MainActor
-    func updateExistingEntry(entryId: Int, projectId: Int, taskId: Int, hours: Double, notes: String) async {
+    func updateExistingEntry(entryId: Int, projectId: Int, taskId: Int, hours: Double?, notes: String) async {
         guard !refuseIfLocked(entryId), let (harvestService, _) = makeServices() else { return }
 
         do {

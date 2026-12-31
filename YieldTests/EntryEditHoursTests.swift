@@ -1,0 +1,37 @@
+import XCTest
+@testable import Yield
+
+/// `NewTimerFormView.hoursToSave`: whether saving an edited entry sends
+/// its hours. They go only when the time field was changed, so editing
+/// the notes or the task leaves the hours as Harvest has them.
+final class EntryEditHoursTests: XCTestCase {
+
+    private func hoursToSave(entered: Double, original: Double) -> Double? {
+        NewTimerFormView.hoursToSave(entered: entered, original: original)
+    }
+
+    func test_untouchedField_sendsNothing() {
+        XCTAssertNil(hoursToSave(entered: 1.5, original: 1.5))
+    }
+
+    /// 1.49h shows as 1:29 (1.4833h). Untouched, that must not be
+    /// written back over the real figure.
+    func test_untouchedField_doesNotWriteBackTheRoundedDisplay() {
+        XCTAssertNil(hoursToSave(entered: 1.0 + 29.0 / 60, original: 1.49))
+    }
+
+    func test_changedField_sendsWhatWasEntered() {
+        XCTAssertEqual(hoursToSave(entered: 2.0, original: 1.5), 2.0)
+        XCTAssertEqual(hoursToSave(entered: 0.25, original: 1.5), 0.25)
+    }
+
+    func test_aOneMinuteChange_counts() {
+        let entered = 1.5 + 1.0 / 60
+        XCTAssertEqual(hoursToSave(entered: entered, original: 1.5) ?? 0, entered, accuracy: 0.0001)
+    }
+
+    /// A cleared field reads as 0:00 and has always meant "keep".
+    func test_emptyField_sendsNothing() {
+        XCTAssertNil(hoursToSave(entered: 0, original: 1.5))
+    }
+}

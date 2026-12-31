@@ -1127,11 +1127,27 @@ struct NewTimerFormView: View {
         )
     }
 
+    /// The hours to send when saving an edit, or nil to leave them alone.
+    ///
+    /// The time field is filled from the entry as it was when the form
+    /// opened, rounded to the minute. Sending that back on every save
+    /// changed entries the user never touched the time of: a notes edit
+    /// on a running timer wrote the hours from when the form opened over
+    /// what had accrued since, and 1.49h came back as 1:29. So the hours
+    /// go only when the field no longer shows what it was filled with.
+    /// An empty or zero field also leaves them, as it always has.
+    static func hoursToSave(entered: Double, original: Double) -> Double? {
+        let (h, m) = original.roundedHM
+        let shown = Double(h) + Double(m) / 60
+        guard entered > 0, abs(entered - shown) > 0.0001 else { return nil }
+        return entered
+    }
+
     private func saveEntry() async {
         guard let entry = editingEntry,
               let projectId = selectedProjectId,
               let taskId = selectedTaskId else { return }
-        let hours = enteredHours > 0 ? enteredHours : entry.hours
+        let hours = Self.hoursToSave(entered: enteredHours, original: entry.hours)
         // Only send notes if the user changed them, to avoid unintentionally clearing
         let notesToSend = notes != (entry.notes ?? "") ? notes : entry.notes ?? ""
 
