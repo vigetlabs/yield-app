@@ -277,6 +277,7 @@ final class GoogleAuthService {
         KeychainHelper.delete(key: "googleRefreshToken")
         UserDefaults.standard.removeObject(forKey: DefaultsKey.GoogleCalendar.tokenExpiresAt)
         UserDefaults.standard.removeObject(forKey: DefaultsKey.GoogleCalendar.userEmail)
+        signOutCount &+= 1
         authError = nil
         reloadFromStorage()
     }
@@ -284,6 +285,9 @@ final class GoogleAuthService {
     // MARK: - Private
 
     private var refreshTask: Task<String, Error>?
+    /// Counts sign-outs, so a token refresh can tell one happened while
+    /// it was waiting on the server.
+    private var signOutCount = 0
 
     private func refreshToken() async throws -> String {
         // Coalesce concurrent refresh requests — same pattern as
@@ -295,6 +299,7 @@ final class GoogleAuthService {
             return try await existing.value
         }
 
+        let signOuts = signOutCount
         let task = Task<String, Error> {
             defer { refreshTask = nil }
 
@@ -322,6 +327,9 @@ final class GoogleAuthService {
                 LogStore.shared.log("Google refused the refresh token; disconnected.", category: .warning)
                 throw APIError.unauthorized
             }
+            // Signed out while the refresh was in flight: saving these
+            // tokens would sign the account straight back in.
+            guard signOuts == signOutCount else { throw CancellationError() }
             try storeTokens(tokenResponse, fallbackRefreshToken: refreshToken)
             return tokenResponse.accessToken
         }

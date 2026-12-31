@@ -250,6 +250,7 @@ final class OAuthService {
         // here prevents the first refresh after a re-login from scoping
         // the "Everyone" query against a stale ID from the prior account.
         UserDefaults.standard.removeObject(forKey: "forecastTimeOffProjectId")
+        signOutCount &+= 1
         authError = nil
         reloadFromStorage()
     }
@@ -257,6 +258,9 @@ final class OAuthService {
     // MARK: - Private
 
     private var refreshTask: Task<String, Error>?
+    /// Counts sign-outs, so a token refresh can tell one happened while
+    /// it was waiting on the server.
+    private var signOutCount = 0
 
     private func refreshToken() async throws -> String {
         // Coalesce concurrent refresh requests
@@ -264,6 +268,7 @@ final class OAuthService {
             return try await existing.value
         }
 
+        let signOuts = signOutCount
         let task = Task<String, Error> {
             defer { refreshTask = nil }
 
@@ -285,6 +290,9 @@ final class OAuthService {
                 sessionExpired()
                 throw APIError.unauthorized
             }
+            // Signed out while the refresh was in flight: saving these
+            // tokens would sign the account straight back in.
+            guard signOuts == signOutCount else { throw CancellationError() }
             try storeTokens(tokenResponse)
             return tokenResponse.accessToken
         }

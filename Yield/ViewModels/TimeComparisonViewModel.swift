@@ -35,8 +35,13 @@ final class TimeComparisonViewModel {
     /// Loading + error state for non-current week fetches. Kept separate
     /// from `isLoading` / `errorMessage` so the current-week state isn't
     /// disturbed when a look-ahead/back fetch is in flight.
-    private(set) var isLoadingOtherWeek: Bool = false
-    private(set) var otherWeekError: String? = nil
+    /// Both are kept per week: a fetch for a week the user has since
+    /// navigated away from must not end the spinner, or put its error,
+    /// on the week now on screen.
+    private var weeksLoading: Set<Int> = []
+    private var weekErrors: [Int: String] = [:]
+    var isLoadingOtherWeek: Bool { weeksLoading.contains(weekOffset) }
+    var otherWeekError: String? { weekErrors[weekOffset] }
 
     /// Snapshot of the previously-displayed week, captured just before each
     /// navigation. Used as a fallback for the project list / time off / day
@@ -134,6 +139,20 @@ final class TimeComparisonViewModel {
     /// Earliest time the next soft refresh may fire. Set when backoff
     /// extends beyond the normal 30s interval.
     private var softRefreshBackoffUntil: Date?
+
+    /// Bumped by `resetForSignOut`. A fetch that began before a sign-out
+    /// belongs to the account that just left: when it lands it must not
+    /// put that account's figures, user id or errors back.
+    @ObservationIgnored private var sessionGeneration = 0
+
+    /// The full refresh now fetching, and the one waiting to start when
+    /// it finishes (see `refresh()`).
+    @ObservationIgnored private var runningRefresh: Task<Void, Never>?
+    @ObservationIgnored private var waitingRefresh: Task<Void, Never>?
+
+    /// When the 30s tick last tried to reload the calendar, so a fetch
+    /// that keeps failing isn't retried on every tick.
+    @ObservationIgnored private var lastCalendarTickAttempt: Date?
 
     /// Reachability monitor — triggers an immediate refresh when the
     /// machine reconnects, so the UI catches up without waiting for the
@@ -287,6 +306,9 @@ final class TimeComparisonViewModel {
         let taskName: String
         let entryId: Int
         let frozenHours: Double
+        /// The day (`yyyy-MM-dd`) it was paused. A pause doesn't outlive
+        /// its day: see `pausedStateIsStale`.
+        var pausedDay: String = DateHelpers.dateFormatter.string(from: Date())
 
         /// Display-friendly project name with the code prefix when set.
         var projectDisplayName: String {
@@ -761,7 +783,7 @@ final class TimeComparisonViewModel {
     func advanceWeek() {
         captureTransitionSnapshot()
         weekOffset += 1
-        otherWeekError = nil
+        weekErrors[weekOffset] = nil
         if weekSnapshots[weekOffset] == nil {
             Task { await fetchWeek(offset: weekOffset) }
         }
@@ -771,7 +793,7 @@ final class TimeComparisonViewModel {
     func goBackWeek() {
         captureTransitionSnapshot()
         weekOffset -= 1
-        otherWeekError = nil
+        weekErrors[weekOffset] = nil
         if weekSnapshots[weekOffset] == nil {
             Task { await fetchWeek(offset: weekOffset) }
         }
@@ -780,7 +802,6 @@ final class TimeComparisonViewModel {
     @MainActor
     func returnToCurrentWeek() {
         weekOffset = 0
-        otherWeekError = nil
     }
 
     /// The currently tracking project, if any
@@ -1418,6 +1439,7 @@ final class TimeComparisonViewModel {
                 self?.updateMeetingPrompt()
                 self?.updatePostMeetingReminder()
                 self?.calendarClock = Date()
+                await self?.refreshCalendarOnTick()
             }
         }
 
@@ -1474,6 +1496,21 @@ final class TimeComparisonViewModel {
         // `isConfigured`), as it is when the app launches signed out.
         stopElapsedTimer()
 
+        // Whatever is still fetching belongs to the account that is
+        // leaving. A soft refresh is cancelled outright; a full refresh
+        // or a week fetch runs on, and the bumped generation has it
+        // drop what it brings back.
+        sessionGeneration &+= 1
+        activeRefreshTask?.cancel()
+        meetingStartCheck?.cancel()
+        meetingStartCheck = nil
+        meetingStartCheckDate = nil
+        lastRefreshAt = nil
+        consecutiveSoftFailures = 0
+        softRefreshBackoffUntil = nil
+        hasConnectivityError = false
+        lastCalendarTickAttempt = nil
+
         // UI state
         projectStatuses = []
         totalLogged = 0
@@ -1485,8 +1522,8 @@ final class TimeComparisonViewModel {
         weekOffset = 0
         weekSnapshots.removeAll()
         transitionSnapshot = TransitionSnapshot()
-        isLoadingOtherWeek = false
-        otherWeekError = nil
+        weeksLoading = []
+        weekErrors = [:]
         weekLabel = ""
         lastUpdated = nil
         isLoading = false
@@ -1527,7 +1564,9 @@ final class TimeComparisonViewModel {
         lastTrackingEntryId = nil
         lastTrackingClientName = nil
         lastTrackingProjectName = nil
+        lastTrackingProjectCode = nil
         lastTrackingTaskName = nil
+        otherDayCalendarEvents = [:]
 
         // API-fetch caches
         cachedWeekEntries = []
@@ -2079,7 +2118,8 @@ final class TimeComparisonViewModel {
                         projectCode: paused.projectCode,
                         taskName: paused.taskName,
                         entryId: paused.entryId,
-                        frozenHours: newSourceHours
+                        frozenHours: newSourceHours,
+                        pausedDay: paused.pausedDay
                     )
                 }
             } catch {
@@ -2113,8 +2153,8 @@ final class TimeComparisonViewModel {
         let fetchedAt: Date
     }
 
-    /// How long a fetch is good for: just under the five-minute
-    /// auto-refresh, so each cycle picks up calendar changes.
+    /// How long a fetch is good for. The 30s tick reloads the calendar
+    /// once it is older than this (`refreshCalendarOnTick`).
     private static let calendarCacheLifetime: TimeInterval = 240
 
     private func makeCalendarService() -> GoogleCalendarService {
@@ -2122,9 +2162,8 @@ final class TimeComparisonViewModel {
         return GoogleCalendarService(tokenProvider: { try await auth.getAccessToken() })
     }
 
-    /// The cache needs replacing when it's older than ~4 minutes (so
-    /// each 5-minute auto-refresh cycle picks up calendar changes) or
-    /// was fetched on a previous day (it holds *today's* events).
+    /// The cache needs replacing when it's older than ~4 minutes or was
+    /// fetched on a previous day (it holds *today's* events).
     private var calendarCacheIsStale: Bool {
         guard let fetchedAt = calendarEventsFetchedAt else { return true }
         return Date().timeIntervalSince(fetchedAt) > Self.calendarCacheLifetime
@@ -2165,6 +2204,20 @@ final class TimeComparisonViewModel {
         calendarEventsFetchedAt = nil
         otherDayCalendarEvents = [:]
         await refresh()
+    }
+
+    /// The 30s tick's calendar reload. Only full refreshes used to
+    /// reload it, and with the panel closed and no timer action there
+    /// are none: a meeting added or moved during the morning never
+    /// prompted, and the menu bar counted down to the old schedule.
+    /// Fetches only when the cache has gone stale (every four minutes),
+    /// and not more than once in two minutes when that fetch fails.
+    @MainActor
+    private func refreshCalendarOnTick() async {
+        guard AppState.shared.googleAuthService.isAuthenticated, calendarCacheIsStale else { return }
+        if let last = lastCalendarTickAttempt, Date().timeIntervalSince(last) < 120 { return }
+        lastCalendarTickAttempt = Date()
+        await refreshCalendarEventsIfStale()
     }
 
     /// Best-effort background revalidation: skips when Google isn't
@@ -3181,6 +3234,16 @@ final class TimeComparisonViewModel {
         }
     }
 
+    /// The entry to stop before another one starts: the one that is
+    /// running. Not the tracking project's `todayEntryId`, which names
+    /// today's entry on that project whether or not it is the running
+    /// one. The optimistic start/stop helpers flip the running flags and
+    /// leave `todayEntryId` alone, so after a first action it could name
+    /// an entry that had already stopped, and Harvest refused the stop.
+    private var runningEntryIdToStop: Int? {
+        trackingEntry?.id ?? projectStatuses.first(where: { $0.isTracking })?.todayEntryId
+    }
+
     /// Start a new timer for a specific project and task, stopping any running timer first
     @MainActor
     func startNewTimer(projectId: Int, taskId: Int, hours: Double? = nil, notes: String? = nil) async {
@@ -3193,9 +3256,7 @@ final class TimeComparisonViewModel {
 
         // Snapshot the previously-running entry id BEFORE the optimistic
         // flip clears it, so the API call still has it to stop server-side.
-        let previouslyRunningEntryId = projectStatuses
-            .first(where: { $0.isTracking })?
-            .todayEntryId
+        let previouslyRunningEntryId = runningEntryIdToStop
 
         // Optimistic stop of the previous timer. The new timer's create
         // can't be optimistic (no entry id until the API responds) but
@@ -3418,8 +3479,7 @@ final class TimeComparisonViewModel {
         // Snapshot the currently-running entry (if any) BEFORE the
         // optimistic mutation clears it, so the stop-then-restart path
         // below still knows what to stop on the server.
-        let previouslyRunningEntryId: Int? = isRunning ? nil
-            : projectStatuses.first(where: { $0.isTracking })?.todayEntryId
+        let previouslyRunningEntryId: Int? = isRunning ? nil : runningEntryIdToStop
         let target = projectStatuses.first {
             $0.timeEntries.contains(where: { $0.id == entryId })
         }
@@ -3471,13 +3531,59 @@ final class TimeComparisonViewModel {
         await refresh()
     }
 
+    /// A full refresh of Harvest and Forecast.
+    ///
+    /// One runs at a time. Waking the Mac used to start two or three at
+    /// once (the wake observer, the overdue tick, the network coming
+    /// back), each clearing and setting the same loading and error
+    /// state as it went. A call made while one is fetching waits for
+    /// the next one, which starts when that one ends, and every caller
+    /// that arrives in the meantime shares it. It is always a refresh
+    /// that began after the call, which a timer action relies on to see
+    /// its own change.
+    ///
+    /// The work runs in its own task, so cancelling a caller (the 30s
+    /// tick replaces its task each time) doesn't cancel a refresh other
+    /// callers are waiting on, or leave it half applied.
     @MainActor
     func refresh() async {
+        if let waiting = waitingRefresh {
+            await waiting.value
+            return
+        }
+        if let running = runningRefresh {
+            let next = Task { @MainActor [weak self] in
+                await running.value
+                guard let self else { return }
+                self.waitingRefresh = nil
+                await self.startRefresh().value
+            }
+            waitingRefresh = next
+            await next.value
+            return
+        }
+        await startRefresh().value
+    }
+
+    @MainActor
+    private func startRefresh() -> Task<Void, Never> {
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.performRefresh()
+            self.runningRefresh = nil
+        }
+        runningRefresh = task
+        return task
+    }
+
+    @MainActor
+    private func performRefresh() async {
         guard isConfigured else {
             errorMessage = "Open Settings to configure your API credentials."
             return
         }
         lastRefreshAt = Date()
+        let session = sessionGeneration
 
         // Revalidate the calendar-event cache alongside the refresh
         // cycle — detached so a slow Google round-trip can never delay
@@ -3525,6 +3631,12 @@ final class TimeComparisonViewModel {
                 } else {
                     let user = try await harvestService.getCurrentUser()
                     userId = user.id
+                    // Signed out while this was fetching: the id is the
+                    // last account's, and nothing below is applied.
+                    guard session == sessionGeneration else {
+                        isLoading = false
+                        return
+                    }
                     cachedHarvestUserId = user.id
 
                     // Backfill user name if missing (e.g. after cache clear).
@@ -3564,7 +3676,9 @@ final class TimeComparisonViewModel {
                     )
                 }
             } catch {
-                serviceErrors.append(ServiceError(service: .harvest, message: friendlyErrorMessage(error)))
+                if session == sessionGeneration, !Self.isCancellation(error) {
+                    serviceErrors.append(ServiceError(service: .harvest, message: friendlyErrorMessage(error)))
+                }
                 throw error
             }
 
@@ -3599,7 +3713,9 @@ final class TimeComparisonViewModel {
                 )
                 allAssignments = try await personal + (try await everyone)
             } catch {
-                serviceErrors.append(ServiceError(service: .forecast, message: friendlyErrorMessage(error)))
+                if session == sessionGeneration, !Self.isCancellation(error) {
+                    serviceErrors.append(ServiceError(service: .forecast, message: friendlyErrorMessage(error)))
+                }
                 throw error
             }
 
@@ -3663,7 +3779,8 @@ final class TimeComparisonViewModel {
 
             // A timer action began while this was fetching: what came
             // back predates it. Drop it; the action's own refresh follows.
-            guard epoch == timerActionEpoch else {
+            // The same for a sign-out: it is the last account's data.
+            guard epoch == timerActionEpoch, session == sessionGeneration else {
                 isLoading = false
                 return
             }
@@ -3697,6 +3814,12 @@ final class TimeComparisonViewModel {
             noteFetchSucceeded()
 
         } catch {
+            // A sign-out or a cancelled request says nothing about the
+            // services: leave no error behind.
+            guard session == sessionGeneration, !Self.isCancellation(error) else {
+                isLoading = false
+                return
+            }
             noteFetchFailed(error)
             if serviceErrors.isEmpty {
                 errorMessage = error.localizedDescription
@@ -3913,6 +4036,11 @@ final class TimeComparisonViewModel {
             lastUpdated = Date()
             self.timeOffBlock = timeOffBlock
 
+            if let paused = pausedState,
+               Self.pausedStateIsStale(paused, today: todayString, runningEntryId: trackingEntry?.id) {
+                pausedState = nil
+            }
+
             // Reset budget-notification state on week rollover. Within a week
             // the set is sticky so stopping/restarting a timer on an already-
             // over project doesn't re-fire the notification. The previous
@@ -3993,11 +4121,16 @@ final class TimeComparisonViewModel {
             // snapshot wipe and an empty filter is the right default.
             if dayFilter != nil { dayFilter = nil }
             await refresh()
+            // This path used to skip the backoff: with Harvest down it
+            // meant a full refresh, nine requests and a flickering error
+            // banner, every 30 seconds until the day's first success.
+            if !serviceErrors.isEmpty { scheduleSoftRefreshBackoff() }
             return
         }
 
         guard let (harvestService, _) = makeServices() else { return }
         let epoch = timerActionEpoch
+        let session = sessionGeneration
 
         do {
             // Today's entries + any currently-running entry, in
@@ -4017,9 +4150,10 @@ final class TimeComparisonViewModel {
             // Nil when the running fetch failed: unknown, which is not
             // the same as "nothing is running".
             let fetchedRunning = try? await runningEntries
-            // Same rule as `refresh()`: a fetch a timer action overtook
-            // is out of date. Dropped without counting as a failure.
-            guard epoch == timerActionEpoch else { return }
+            // Same rule as `refresh()`: a fetch a timer action or a
+            // sign-out overtook is out of date. Dropped without counting
+            // as a failure.
+            guard epoch == timerActionEpoch, session == sessionGeneration else { return }
 
             let soft = Self.mergeSoftRefresh(
                 cached: cachedWeekEntries,
@@ -4064,10 +4198,33 @@ final class TimeComparisonViewModel {
                 await refresh()
             }
         } catch {
+            // Each tick cancels the one before it, and a sign-out cancels
+            // whatever is running. Neither is Harvest failing.
+            if Task.isCancelled || Self.isCancellation(error) { return }
             if endSessionIfSignedOut() { return }
+            guard session == sessionGeneration else { return }
             noteFetchFailed(error)
             scheduleSoftRefreshBackoff()
+            noteSoftRefreshFailure(error)
         }
+    }
+
+    /// Say that a soft refresh failed. It used to be silent for anything
+    /// but a lost connection: a 401, a 429 or a 5xx left no line in the
+    /// log and nothing on screen, while the menu bar went on counting a
+    /// timer that may have stopped elsewhere.
+    ///
+    /// Every failure is logged. One failed tick can be a blip, so the
+    /// figures are only marked out of date (Harvest shown as down) on
+    /// the second in a row. A lost connection has its own signal,
+    /// `hasConnectivityError`. The next soft refresh that succeeds runs
+    /// a full one, which clears it.
+    @MainActor
+    private func noteSoftRefreshFailure(_ error: Error) {
+        let message = friendlyErrorMessage(error)
+        LogStore.shared.log("Refresh failed: \(message)", category: .warning)
+        guard !isConnectivityError(error), consecutiveSoftFailures >= 2, !isHarvestDown else { return }
+        serviceErrors.append(ServiceError(service: .harvest, message: message))
     }
 
     /// A fetch can end the sign-in: when Harvest refuses the refresh
@@ -4117,6 +4274,29 @@ final class TimeComparisonViewModel {
         return (refreshed + extraRunning, stoppedElsewhere)
     }
 
+    /// Whether the banner's paused timer should be let go.
+    ///
+    /// Nothing but the user's own actions used to clear it, so it could
+    /// sit there for days. Two things end it now:
+    /// - the day it was paused on is over. Resume restarts that entry,
+    ///   so the morning after it would have put new time on yesterday;
+    /// - a different timer is running, one started in Harvest's web or
+    ///   phone app. The old pause would otherwise come back into the
+    ///   banner when that timer stopped.
+    /// The paused entry itself running is not staleness: that is Resume,
+    /// which holds the state until its own refresh lands.
+    static func pausedStateIsStale(_ paused: PausedTimerState, today: String, runningEntryId: Int?) -> Bool {
+        if paused.pausedDay != today { return true }
+        if let runningEntryId, runningEntryId != paused.entryId { return true }
+        return false
+    }
+
+    /// A request that was cancelled, which is not a failure: nothing is
+    /// known about the service either way.
+    static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
     /// Exponential backoff after consecutive soft-refresh failures so a
     /// long outage doesn't hammer the API every 30s. Resets to 0 on any
     /// successful fetch. The extra wait holds off ticks until it passes,
@@ -4144,13 +4324,16 @@ final class TimeComparisonViewModel {
     func fetchWeek(offset: Int) async {
         guard offset != 0 else { return }
         guard isConfigured, let (harvestService, forecastService) = makeServices() else {
-            otherWeekError = "API credentials not configured."
+            weekErrors[offset] = "API credentials not configured."
             return
         }
+        // Already on its way.
+        guard !weeksLoading.contains(offset) else { return }
 
-        isLoadingOtherWeek = true
-        otherWeekError = nil
-        defer { isLoadingOtherWeek = false }
+        weeksLoading.insert(offset)
+        weekErrors[offset] = nil
+        defer { weeksLoading.remove(offset) }
+        let session = sessionGeneration
 
         let bounds = DateHelpers.weekBounds(offset: offset)
         let startStr = DateHelpers.dateFormatter.string(from: bounds.start)
@@ -4173,7 +4356,7 @@ final class TimeComparisonViewModel {
             async let personId: Int = { @MainActor in
                 if let id = cachedForecastPersonId { return id }
                 let person = try await forecastService.getCurrentPerson()
-                cachedForecastPersonId = person.id
+                if session == sessionGeneration { cachedForecastPersonId = person.id }
                 return person.id
             }()
             async let projects: [ForecastProject] = { @MainActor in
@@ -4188,7 +4371,7 @@ final class TimeComparisonViewModel {
                 if let id = cachedHarvestUserId { return id }
                 do {
                     let user = try await harvestService.getCurrentUser()
-                    cachedHarvestUserId = user.id
+                    if session == sessionGeneration { cachedHarvestUserId = user.id }
                     return user.id
                 } catch {
                     if offset > 0 { return nil }
@@ -4242,11 +4425,15 @@ final class TimeComparisonViewModel {
                 fullDayHours: dailyHoursTarget,
                 assignedHarvestProjectIds: assignedHarvestProjectIds
             )
+            // Signed out while this was fetching: it is the last
+            // account's week.
+            guard session == sessionGeneration else { return }
             weekSnapshots[offset] = snapshot
             noteFetchSucceeded()
         } catch {
+            guard session == sessionGeneration, !Self.isCancellation(error) else { return }
             noteFetchFailed(error)
-            otherWeekError = friendlyErrorMessage(error)
+            weekErrors[offset] = friendlyErrorMessage(error)
         }
     }
 

@@ -26,7 +26,7 @@ struct GoogleCalendarCard: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsCardSectionHeader(
                 "Calendar",
-                info: "Yield reads only your primary calendar's events for today, and only when you open the picker. Nothing is written back to Google. The OAuth token lives in the macOS Keychain."
+                info: "Yield reads only your primary calendar's events, to show your schedule and offer timers for your meetings. It checks every few minutes while it's running. Nothing is written back to Google. The OAuth token lives in the macOS Keychain."
             )
 
             if googleAuth.isAuthenticated {
