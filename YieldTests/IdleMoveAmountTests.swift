@@ -64,4 +64,25 @@ final class IdleMoveAmountTests: XCTestCase {
             XCTAssertEqual(hours + move.sourceHours(afterMoving: hours), move.availableHours, accuracy: 0.0001)
         }
     }
+
+    // MARK: - Where the idle stretch starts
+
+    /// 2h on the entry at the last refresh, 30 minutes idle.
+    func test_idleStart_isTheTotalLessTheIdleStretch() {
+        let hours = TimeComparisonViewModel.hoursAtIdleStart(entryHours: 2.0, elapsedOffset: 0, idleSeconds: 1800)
+        XCTAssertEqual(hours, 1.5, accuracy: 0.0001)
+    }
+
+    /// The entry's hours date from the last refresh. Ten minutes on the
+    /// local clock since then are real work too, and removing idle time
+    /// must not take them.
+    func test_idleStart_countsTimeSinceTheLastRefresh() {
+        let hours = TimeComparisonViewModel.hoursAtIdleStart(entryHours: 2.0, elapsedOffset: 10.0 / 60, idleSeconds: 1800)
+        XCTAssertEqual(hours, 2.0 + 10.0 / 60 - 0.5, accuracy: 0.0001)
+    }
+
+    func test_idleStart_neverGoesBelowZero() {
+        let hours = TimeComparisonViewModel.hoursAtIdleStart(entryHours: 0.1, elapsedOffset: 0, idleSeconds: 3600)
+        XCTAssertEqual(hours, 0)
+    }
 }

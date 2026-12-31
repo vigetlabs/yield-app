@@ -20,6 +20,21 @@ final class TimeInputParseTests: XCTestCase {
         assertParses("2:", 2, 0)
     }
 
+    /// Minutes past 59 used to be cut to 59, logging less than was typed.
+    func test_minutesOver59_carryIntoHours() {
+        assertParses("1:75", 2, 15)
+        assertParses("0:90", 1, 30)
+        assertParses(":60", 1, 0)
+        assertParses("1:59", 1, 59)
+    }
+
+    func test_colonForm_isCappedAt99_59() {
+        assertParses("99:59", 99, 59)
+        assertParses("100:30", 99, 59)
+        assertParses("99:75", 99, 59)
+        assertParses("5:999999999", 99, 59)
+    }
+
     func test_decimalForm() {
         assertParses("1.5", 1, 30)
         assertParses("1,5", 1, 30)

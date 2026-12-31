@@ -1713,8 +1713,11 @@ final class TimeComparisonViewModel {
 
                 // Use the actual idle seconds from CGEventSource (not the threshold)
                 // since the check fires every 60s, actual idle could be beyond threshold
-                let actualIdleHours = idleSeconds / 3600.0
-                let hoursAtIdleStart = max(0, entry.hours - actualIdleHours)
+                let hoursAtIdleStart = Self.hoursAtIdleStart(
+                    entryHours: entry.hours,
+                    elapsedOffset: elapsedOffset,
+                    idleSeconds: idleSeconds
+                )
 
                 let name = project.qualifiedName
 
@@ -1747,6 +1750,19 @@ final class TimeComparisonViewModel {
                 idleNotificationSent = false
             }
         }
+    }
+
+    /// The running entry's hours of real work, as of the moment the user
+    /// went idle: its total now, less the idle stretch.
+    ///
+    /// "Its total now" is the last refresh's figure plus what the local
+    /// clock has added since (`elapsedOffset`). Leaving that out put the
+    /// start of the idle stretch too early by however long ago the last
+    /// refresh was, so removing idle time also removed that much real
+    /// work: under a minute as a rule, up to about 14 while refreshes
+    /// are backing off.
+    nonisolated static func hoursAtIdleStart(entryHours: Double, elapsedOffset: Double, idleSeconds: TimeInterval) -> Double {
+        max(0, entryHours + elapsedOffset - idleSeconds / 3600)
     }
 
     // MARK: - Idle Alert Actions
@@ -1880,31 +1896,33 @@ final class TimeComparisonViewModel {
 
     /// Add `hours` (the form's amount, the idle stretch unless the user
     /// changed it) to an existing time entry, then subtract them from
-    /// the source. Destination-first so a cancel or
-    /// network failure leaves the user with extra time on the source
-    /// (visible and easy to fix) rather than missing time. Takes the
-    /// move struct explicitly so the form can dismiss (which clears
+    /// the source. Destination-first so a cancel or network failure
+    /// leaves the user with extra time on the source (visible and easy
+    /// to fix) rather than missing time. Takes the move struct
+    /// explicitly so the form can dismiss (which clears
     /// `pendingIdleMove`) before invoking this.
     @MainActor
     func idleMoveAddToExisting(_ move: PendingIdleMove, entryId: Int, hours: Double) async {
+        // Onto the timer it came from: nothing to move.
+        guard entryId != move.sourceEntryId else { return }
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let (harvestService, _) = makeServices() else { return }
 
-        do {
-            // Look up current hours on the destination so we can add idle to it.
-            let target = projectStatuses
-                .flatMap { $0.timeEntries }
-                .first(where: { $0.id == entryId })
-            let baseHours = target?.hours ?? 0
-            let newHours = baseHours + hours
+        // The destination's hours are set, not added to, so they have to
+        // be known. If the entry isn't in what's loaded, look again
+        // after a refresh, and stop there if it still isn't: writing
+        // "0 + the moved time" over it would wipe what it held.
+        if entryInfo(entryId) == nil { await refresh() }
+        guard let target = entryInfo(entryId) else {
+            errorMessage = "Couldn't find that entry to add the time to. Nothing was moved."
+            return
+        }
 
-            _ = try await harvestService.updateTimeEntry(entryId: entryId, hours: newHours, notes: nil)
+        do {
+            _ = try await harvestService.updateTimeEntry(entryId: entryId, hours: target.hours + hours, notes: nil)
 
             do {
-                _ = try await harvestService.updateTimeEntry(
-                    entryId: move.sourceEntryId,
-                    hours: move.sourceHours(afterMoving: hours),
-                    notes: nil
-                )
+                try await takeFromIdleSource(move, hours: hours, harvestService: harvestService)
             } catch {
                 errorMessage = "Idle time was added to the destination, but the source timer could not be reduced. Edit it manually."
             }
@@ -1917,10 +1935,11 @@ final class TimeComparisonViewModel {
 
     /// Create a brand-new time entry for `hours` (the form's amount, the
     /// idle stretch unless the user changed it), then subtract them from
-    /// the source. Always today (idle moves are
-    /// constrained to the current day).
+    /// the source. Always today (idle moves are constrained to the
+    /// current day).
     @MainActor
     func idleMoveCreateNew(_ move: PendingIdleMove, projectId: Int, taskId: Int, hours: Double, notes: String?) async {
+        timerActionsInFlight += 1; defer { timerActionsInFlight -= 1 }
         guard let (harvestService, _) = makeServices() else { return }
 
         do {
@@ -1933,11 +1952,7 @@ final class TimeComparisonViewModel {
             )
 
             do {
-                _ = try await harvestService.updateTimeEntry(
-                    entryId: move.sourceEntryId,
-                    hours: move.sourceHours(afterMoving: hours),
-                    notes: nil
-                )
+                try await takeFromIdleSource(move, hours: hours, harvestService: harvestService)
             } catch {
                 errorMessage = "Idle time was logged on the destination, but the source timer could not be reduced. Edit it manually."
             }
@@ -1946,6 +1961,49 @@ final class TimeComparisonViewModel {
         } catch {
             errorMessage = "Failed to move idle time: \(error.localizedDescription)"
         }
+    }
+
+    /// Take `hours` off the timer an idle move came from.
+    ///
+    /// That timer is normally still running, and it has kept running
+    /// since the idle alert measured it. Setting its hours to a figure
+    /// worked out back then dropped everything logged since: the time
+    /// spent in the form landed on neither entry. So the timer is
+    /// stopped first. Harvest answers a stop with the entry's exact
+    /// total, the moved hours come off that, and it is restarted.
+    ///
+    /// A source that has stopped in the meantime has a total that isn't
+    /// changing, so what's loaded is right; only if it can't be found at
+    /// all does the alert's own arithmetic stand in.
+    @MainActor
+    private func takeFromIdleSource(_ move: PendingIdleMove, hours: Double, harvestService: HarvestService) async throws {
+        let sourceId = move.sourceEntryId
+        guard isEntryStillRunning(sourceId) else {
+            let remaining = entryInfo(sourceId).map { max(0, $0.hours - hours) }
+                ?? move.sourceHours(afterMoving: hours)
+            _ = try await harvestService.updateTimeEntry(entryId: sourceId, hours: remaining, notes: nil)
+            return
+        }
+
+        markUserTimerMutation(expecting: sourceId, via: [nil])
+        let stopped = try await harvestService.stopTimer(entryId: sourceId)
+        do {
+            _ = try await harvestService.updateTimeEntry(
+                entryId: sourceId,
+                hours: max(0, stopped.hours - hours),
+                notes: nil
+            )
+        } catch {
+            // Don't leave the timer stopped over a failed adjustment.
+            _ = try? await harvestService.restartTimer(entryId: sourceId)
+            throw error
+        }
+        _ = try await harvestService.restartTimer(entryId: sourceId)
+    }
+
+    /// A loaded time entry, by id.
+    private func entryInfo(_ entryId: Int) -> TimeEntryInfo? {
+        projectStatuses.lazy.flatMap(\.timeEntries).first { $0.id == entryId }
     }
 
     // MARK: - Timer move (banner right-click → "Move Time…")
@@ -2047,7 +2105,7 @@ final class TimeComparisonViewModel {
         let available = timerMoveAvailableHours(move)
         let moved = min(hoursToMove, available)
         guard moved > 0 else { return }
-        let newSourceHours = max(0, available - moved)
+        var newSourceHours = max(0, available - moved)
 
         let todayString = DateHelpers.dateFormatter.string(from: Date())
         let existingDest = entries(projectId: projectId, taskId: taskId, on: todayString)
@@ -2068,11 +2126,34 @@ final class TimeComparisonViewModel {
                 // line. nil omits the field and preserves the existing
                 // notes untouched.
                 let mergedNotes = Self.notes(existing.notes, prepending: notes)
-                _ = try await harvestService.updateTimeEntry(
-                    entryId: existing.id,
-                    hours: existing.hours + moved,
-                    notes: mergedNotes
-                )
+                if existing.isRunning {
+                    // Moving a stopped entry's time onto the running
+                    // timer. Its loaded hours are as old as the last
+                    // refresh, and setting them from that dropped what
+                    // it had logged since. Stop it for its exact total,
+                    // add to that, and start it again (a switch restarts
+                    // it below instead).
+                    let stopped = try await harvestService.stopTimer(entryId: existing.id)
+                    do {
+                        _ = try await harvestService.updateTimeEntry(
+                            entryId: existing.id,
+                            hours: stopped.hours + moved,
+                            notes: mergedNotes
+                        )
+                    } catch {
+                        _ = try? await harvestService.restartTimer(entryId: existing.id)
+                        throw error
+                    }
+                    if !switchTimer {
+                        _ = try await harvestService.restartTimer(entryId: existing.id)
+                    }
+                } else {
+                    _ = try await harvestService.updateTimeEntry(
+                        entryId: existing.id,
+                        hours: existing.hours + moved,
+                        notes: mergedNotes
+                    )
+                }
                 destEntryId = existing.id
             } else {
                 let created = try await harvestService.createTimeEntry(
@@ -2095,8 +2176,12 @@ final class TimeComparisonViewModel {
                 // Stop the source before setting its hours so the PATCH
                 // semantics never depend on Harvest's behavior for
                 // updating a running entry.
+                // The stop also returns the source's exact total, which
+                // is a truer figure to take the moved time from than the
+                // local clock's.
                 if move.sourceWasRunning {
-                    _ = try await harvestService.stopTimer(entryId: move.sourceEntryId)
+                    let stopped = try await harvestService.stopTimer(entryId: move.sourceEntryId)
+                    newSourceHours = max(0, stopped.hours - moved)
                 }
                 _ = try await harvestService.updateTimeEntry(
                     entryId: move.sourceEntryId,

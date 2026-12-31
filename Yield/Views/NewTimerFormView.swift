@@ -1549,7 +1549,8 @@ struct TimeInputView: View {
     ///   `H.MM` or `H,MM`  →  decimal hours (1.5 → 1h30m)
     ///   bare integer       →  whole hours (1 → 1h00m)
     /// Returns nil if the string is non-empty and unparseable; empty
-    /// string returns (0, 0). Hours capped at 99, minutes at 59.
+    /// string returns (0, 0). Minutes over 59 carry into the hours; the
+    /// most it returns is 99:59.
     static func parse(_ raw: String) -> (Int, Int)? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return (0, 0) }
@@ -1562,7 +1563,11 @@ struct TimeInputView: View {
             let h = hStr.isEmpty ? 0 : Int(hStr)
             let m = mStr.isEmpty ? 0 : Int(mStr)
             guard let h, let m, h >= 0, m >= 0 else { return nil }
-            return (min(h, 99), min(m, 59))
+            // Minutes past 59 carry into the hours (1:75 is 2:15, 0:90
+            // is 1:30). They used to be cut to 59, which quietly logged
+            // less than was typed. Clamped first so nothing overflows.
+            let total = min(min(h, 100) * 60 + min(m, 6000), 99 * 60 + 59)
+            return (total / 60, total % 60)
         }
 
         // Decimal hours — accept comma or period as the separator.
