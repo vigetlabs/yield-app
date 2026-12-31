@@ -3986,20 +3986,31 @@ final class TimeComparisonViewModel {
             )
             async let runningEntries = harvestService.getRunningTimeEntries(userId: userId)
             let fetchedToday = try await todayEntries
-            let fetchedRunning = (try? await runningEntries) ?? []
+            // Nil when the running fetch failed: unknown, which is not
+            // the same as "nothing is running".
+            let fetchedRunning = try? await runningEntries
             // Same rule as `refresh()`: a fetch a timer action overtook
             // is out of date. Dropped without counting as a failure.
             guard epoch == timerActionEpoch else { return }
 
-            // Replace today's slice of the cached week with fresh
-            // data, then layer in any running entries that aren't
-            // already part of the merged set (covers cross-midnight
-            // running timers attached to past dates).
-            let nonTodayEntries = cachedWeekEntries.filter { $0.spentDate != todayString }
-            let baseMerged = nonTodayEntries + fetchedToday
-            let mergedIds = Set(baseMerged.map { $0.id })
-            let extraRunning = fetchedRunning.filter { !mergedIds.contains($0.id) }
-            let merged = baseMerged + extraRunning
+            let soft = Self.mergeSoftRefresh(
+                cached: cachedWeekEntries,
+                fetchedToday: fetchedToday,
+                fetchedRunning: fetchedRunning,
+                today: todayString
+            )
+            // A timer from an earlier day that the cache has as running
+            // has stopped somewhere else. Its final hours are in neither
+            // response, so only a hard refresh can bring them in. That
+            // refresh clears the running flag from the cache, so this
+            // doesn't repeat, unless it fails: then wait like any other
+            // failed attempt.
+            guard !soft.needsFullRefresh else {
+                await refresh()
+                if isHarvestDown { scheduleSoftRefreshBackoff() }
+                return
+            }
+            let merged = soft.entries
             cachedWeekEntries = merged
 
             applyRefreshedData(
@@ -4028,6 +4039,40 @@ final class TimeComparisonViewModel {
             noteFetchFailed(error)
             scheduleSoftRefreshBackoff()
         }
+    }
+
+    /// The week's entries after a soft refresh: the cached week with
+    /// today's slice replaced by `fetchedToday`, and every running entry
+    /// taken from `fetchedRunning`.
+    ///
+    /// A timer left running past midnight keeps its original
+    /// `spent_date`, so the today-only fetch never returns it. Only the
+    /// running fetch says what it is doing now:
+    /// - still running: its fresh copy replaces the cached one, whose
+    ///   hours date from the last hard refresh;
+    /// - gone from the running list: it was stopped somewhere else, and
+    ///   `needsFullRefresh` asks for the fetch that has its final hours.
+    ///
+    /// `fetchedRunning` is nil when that fetch failed. Then nothing is
+    /// known about earlier days and the cached copies stand.
+    static func mergeSoftRefresh(
+        cached: [HarvestTimeEntry],
+        fetchedToday: [HarvestTimeEntry],
+        fetchedRunning: [HarvestTimeEntry]?,
+        today: String
+    ) -> (entries: [HarvestTimeEntry], needsFullRefresh: Bool) {
+        let earlierDays = cached.filter { $0.spentDate != today }
+        let base = earlierDays + fetchedToday
+        guard let fetchedRunning else { return (base, false) }
+
+        let running = Dictionary(fetchedRunning.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let stoppedElsewhere = earlierDays.contains { $0.isRunning && running[$0.id] == nil }
+        // Today's entries are already fresh; only an earlier day's copy
+        // can be behind the running list.
+        let refreshed = earlierDays.map { running[$0.id] ?? $0 } + fetchedToday
+        let known = Set(refreshed.map(\.id))
+        let extraRunning = fetchedRunning.filter { !known.contains($0.id) }
+        return (refreshed + extraRunning, stoppedElsewhere)
     }
 
     /// Exponential backoff after consecutive soft-refresh failures so a

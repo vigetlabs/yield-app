@@ -113,6 +113,7 @@
 		977BD90BD8F50FCFC47E7B4A /* OptimisticTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D171E67D1EF700B24DDAB9 /* OptimisticTimerTests.swift */; };
 		97D4A1930EE4CFD8117F61DE /* GoogleAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A155FA79AC05F13F3C0C6F6 /* GoogleAuthService.swift */; };
 		990E6C13D62BAAD3ABF046A7 /* YieldBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77769A7AA84A6C229CB2B08 /* YieldBadge.swift */; };
+		99DAC5667778D8D48B191682 /* SoftRefreshMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1D04ABD2B9AA2E7EECF866 /* SoftRefreshMergeTests.swift */; };
 		99ED0D0543AAE1B074741BC6 /* DMSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C89FF347DAA4997B5AD9B507 /* DMSans-Medium.ttf */; };
 		9BBE9DF79CCC087219DEE6E4 /* ScheduleStripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B85A14E43E999D86D92B17 /* ScheduleStripView.swift */; };
 		9C4DF783011FD3DDA1DD5FE7 /* GoogleCalendarServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFBABFB27E0104E4DF4161C /* GoogleCalendarServiceTests.swift */; };
@@ -329,6 +330,7 @@
 		DB799247D52776862953EA20 /* Yield.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Yield.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DBACD1D7822E883C8A124EFD /* ScheduleStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleStrip.swift; sourceTree = "<group>"; };
 		DC77F3D780AE30B89DA4D28E /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
+		DE1D04ABD2B9AA2E7EECF866 /* SoftRefreshMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoftRefreshMergeTests.swift; sourceTree = "<group>"; };
 		DE23809963F31EA6370A8FD9 /* CalendarEventPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEventPickerView.swift; sourceTree = "<group>"; };
 		DFBE31E2366932C81BC2CA46 /* MeetingCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingCountdown.swift; sourceTree = "<group>"; };
 		E0B5D0E2EDA085D1DC1064E1 /* WidgetPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPublisher.swift; sourceTree = "<group>"; };
@@ -483,6 +485,7 @@
 				97071C361541C20FA140647C /* RefreshPipelineTests.swift */,
 				FB9DDA82F847C3879CDC40D1 /* ScheduleStripTests.swift */,
 				7F93262C6A2A274DE932502F /* ScratchDefaults.swift */,
+				DE1D04ABD2B9AA2E7EECF866 /* SoftRefreshMergeTests.swift */,
 				56F934D4538B1C99FD9D8C38 /* StatusMarkTests.swift */,
 				60FC6399865BF992C63C8599 /* SubmittedDaysTests.swift */,
 				E35862E222167820A81D7754 /* SubmittedEntryTests.swift */,
@@ -821,6 +824,7 @@
 				2501F935F826E25CC679DB9B /* RefreshPipelineTests.swift in Sources */,
 				F8997284220DBBF09A784078 /* ScheduleStripTests.swift in Sources */,
 				22F09D8AEECC56C64481093A /* ScratchDefaults.swift in Sources */,
+				99DAC5667778D8D48B191682 /* SoftRefreshMergeTests.swift in Sources */,
 				BDADCEE84202505850AB266E /* StatusMarkTests.swift in Sources */,
 				BAA459F17CE47164877B93BF /* SubmittedDaysTests.swift in Sources */,
 				B14ACD095B519C01C4A610E2 /* SubmittedEntryTests.swift in Sources */,
