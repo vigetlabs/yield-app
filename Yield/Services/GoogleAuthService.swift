@@ -26,7 +26,12 @@ final class GoogleAuthService {
     private let clientId: String = Bundle.main.object(forInfoDictionaryKey: "GoogleClientId") as? String ?? ""
     private let clientSecret: String = Bundle.main.object(forInfoDictionaryKey: "GoogleClientSecret") as? String ?? ""
     private let redirectURI = "http://localhost:14739/google/callback"
+    private let callbackPath = "/google/callback"
     private let callbackPort: UInt16 = 14739
+
+    /// This sign-in's `state`: sent on the authorize URL and required
+    /// on the redirect (see `OAuthCallback`). Nil when none is pending.
+    private var pendingState: String?
     private let scope = "https://www.googleapis.com/auth/calendar.events.readonly"
 
     var isAuthenticating = false
@@ -75,8 +80,12 @@ final class GoogleAuthService {
         let verifier = Self.generateCodeVerifier()
         pkceVerifier = verifier
         let challenge = Self.codeChallenge(for: verifier)
+        let state = OAuthCallback.makeState()
         startLocalServer { [weak self] in
             guard let self else { return }
+            // Set here, after `startLocalServer` has stopped any earlier
+            // attempt (which clears it).
+            self.pendingState = state
             guard var components = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth") else { return }
             components.queryItems = [
                 URLQueryItem(name: "client_id", value: self.clientId),
@@ -92,6 +101,7 @@ final class GoogleAuthService {
                 URLQueryItem(name: "prompt", value: "consent"),
                 URLQueryItem(name: "code_challenge", value: challenge),
                 URLQueryItem(name: "code_challenge_method", value: "S256"),
+                URLQueryItem(name: "state", value: state),
             ]
             if let url = components.url {
                 NSWorkspace.shared.open(url)
@@ -102,12 +112,13 @@ final class GoogleAuthService {
     // MARK: - Local HTTP Server for OAuth Callback
 
     private var listener: NWListener?
+    private var timeoutTask: Task<Void, Never>?
 
     private func startLocalServer(onReady: @escaping () -> Void) {
         stopLocalServer()
 
         do {
-            let params = NWParameters.tcp
+            let params = OAuthCallback.loopbackParameters()
             guard let port = NWEndpoint.Port(rawValue: callbackPort) else {
                 authError = "Invalid OAuth callback port"
                 isAuthenticating = false
@@ -149,10 +160,13 @@ final class GoogleAuthService {
         }
         listener?.start(queue: .main)
 
-        // Timeout after 2 minutes — same shape as the Harvest flow.
-        Task { @MainActor [weak self] in
+        // Timeout after 2 minutes. Cancelled when the server stops, so
+        // an abandoned attempt's timeout can't end a later one. The
+        // `isAuthenticating` guard makes it a no-op if auth completed
+        // first.
+        timeoutTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(120))
-            guard let self, self.isAuthenticating else { return }
+            guard !Task.isCancelled, let self, self.isAuthenticating else { return }
             self.stopLocalServer()
             self.authError = "Sign-in timed out. Please try again."
             self.isAuthenticating = false
@@ -160,6 +174,9 @@ final class GoogleAuthService {
     }
 
     private func stopLocalServer() {
+        timeoutTask?.cancel()
+        timeoutTask = nil
+        pendingState = nil
         listener?.cancel()
         listener = nil
     }
@@ -183,42 +200,25 @@ final class GoogleAuthService {
     /// Answer the browser's redirect to the local callback server and
     /// finish the sign-in with the code it carries.
     private func handleRequest(_ data: Data?, on connection: NWConnection) {
-        guard let data, let requestString = String(data: data, encoding: .utf8) else {
-            connection.cancel()
+        let code: String
+        switch OAuthCallback.outcome(of: data, path: callbackPath, expectedState: pendingState) {
+        case .ignored:
+            // Not Google's redirect for this sign-in (another path, or
+            // without this sign-in's `state`). Keep waiting.
+            self.sendResponse(connection: connection, body: "This isn't a sign-in Yield is waiting for. You can close this tab.")
             return
-        }
-
-        // Parse the GET request line for the URL path and query.
-        // Google's redirect target is `/google/callback`; ignore
-        // any other path (e.g. a Harvest callback that somehow
-        // raced its way into our listener — shouldn't happen, but
-        // defensive).
-        guard let firstLine = requestString.components(separatedBy: "\r\n").first,
-              let urlString = firstLine.components(separatedBy: " ").dropFirst().first,
-              let url = URL(string: "http://localhost\(urlString)"),
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            self.sendResponse(connection: connection, body: "Invalid request.")
-            return
-        }
-
-        // Surface user-cancelled flows ("error=access_denied") cleanly.
-        if let errorParam = components.queryItems?.first(where: { $0.name == "error" })?.value {
-            self.sendResponse(connection: connection, body: "Sign-in cancelled. You can close this tab.")
-            self.stopLocalServer()
-            Task { @MainActor in
-                self.authError = errorParam == "access_denied"
-                    ? "Sign-in was cancelled."
-                    : "Sign-in failed: \(errorParam)"
-                self.isAuthenticating = false
-            }
-            return
-        }
-
-        let code = components.queryItems?.first(where: { $0.name == "code" })?.value
-
-        guard let code else {
+        case .missingCode:
             self.sendResponse(connection: connection, body: "No authorization code received. You can close this tab.")
             return
+        case .failed(let error):
+            // Surface user-cancelled flows ("error=access_denied") cleanly.
+            self.sendResponse(connection: connection, body: "Sign-in cancelled. You can close this tab.")
+            self.stopLocalServer()
+            self.authError = error == "access_denied" ? "Sign-in was cancelled." : "Sign-in failed: \(error)"
+            self.isAuthenticating = false
+            return
+        case .authorized(let receivedCode, _):
+            code = receivedCode
         }
 
         // Send success response immediately

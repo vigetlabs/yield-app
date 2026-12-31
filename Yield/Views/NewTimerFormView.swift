@@ -1438,8 +1438,9 @@ struct NewTimerFormView: View {
 /// formats and reformats to `H:MM` on commit. Mirrors Harvest's web
 /// behavior so a paste of `1.5` lands as `1:30`. Keeps its external
 /// API as separate `hours` and `minutes` `Int` bindings so the parent
-/// form's save/start logic doesn't have to change.
-private struct TimeInputView: View {
+/// form's save/start logic doesn't have to change. Internal (not
+/// private) so XCTest can drive `parse`.
+struct TimeInputView: View {
     @Binding var hours: Int
     @Binding var minutes: Int
 
@@ -1531,8 +1532,11 @@ private struct TimeInputView: View {
 
         // Decimal hours — accept comma or period as the separator.
         let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
-        guard let decimal = Double(normalized), decimal >= 0 else { return nil }
-        let totalMinutes = Int((decimal * 60).rounded())
+        // `Double` also parses "inf", "nan" and numbers far too large
+        // for an Int, and converting any of those traps. Anything past
+        // the 99-hour cap comes out as 99:00, so clamp before converting.
+        guard let decimal = Double(normalized), decimal.isFinite, decimal >= 0 else { return nil }
+        let totalMinutes = Int((min(decimal, 100) * 60).rounded())
         return (min(totalMinutes / 60, 99), totalMinutes % 60)
     }
 }

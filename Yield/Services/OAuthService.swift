@@ -8,7 +8,12 @@ final class OAuthService {
     private let clientId: String = Bundle.main.object(forInfoDictionaryKey: "HarvestClientId") as? String ?? ""
     private let clientSecret: String = Bundle.main.object(forInfoDictionaryKey: "HarvestClientSecret") as? String ?? ""
     private let redirectURI = "http://localhost:14739/oauth/callback"
+    private let callbackPath = "/oauth/callback"
     private let callbackPort: UInt16 = 14739
+
+    /// This sign-in's `state`: sent on the authorize URL and required
+    /// on the redirect (see `OAuthCallback`). Nil when none is pending.
+    private var pendingState: String?
 
     var isAuthenticating = false
     var authError: String?
@@ -46,13 +51,18 @@ final class OAuthService {
     func startOAuthFlow() {
         isAuthenticating = true
         authError = nil
+        let state = OAuthCallback.makeState()
         startLocalServer { [weak self] in
             guard let self else { return }
+            // Set here, after `startLocalServer` has stopped any earlier
+            // attempt (which clears it).
+            self.pendingState = state
             guard var components = URLComponents(string: "https://id.getharvest.com/oauth2/authorize") else { return }
             components.queryItems = [
                 URLQueryItem(name: "client_id", value: self.clientId),
                 URLQueryItem(name: "response_type", value: "code"),
                 URLQueryItem(name: "redirect_uri", value: self.redirectURI),
+                URLQueryItem(name: "state", value: state),
             ]
             if let url = components.url {
                 NSWorkspace.shared.open(url)
@@ -63,12 +73,13 @@ final class OAuthService {
     // MARK: - Local HTTP Server for OAuth Callback
 
     private var listener: NWListener?
+    private var timeoutTask: Task<Void, Never>?
 
     private func startLocalServer(onReady: @escaping () -> Void) {
         stopLocalServer()
 
         do {
-            let params = NWParameters.tcp
+            let params = OAuthCallback.loopbackParameters()
             guard let port = NWEndpoint.Port(rawValue: callbackPort) else {
                 authError = "Invalid OAuth callback port"
                 isAuthenticating = false
@@ -107,12 +118,13 @@ final class OAuthService {
         }
         listener?.start(queue: .main)
 
-        // Timeout after 2 minutes. Fire-and-forget — the
-        // `isAuthenticating` guard makes this a no-op if auth
-        // completed first.
-        Task { @MainActor [weak self] in
+        // Timeout after 2 minutes. Cancelled when the server stops, so
+        // an abandoned attempt's timeout can't end a later one. The
+        // `isAuthenticating` guard makes it a no-op if auth completed
+        // first.
+        timeoutTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(120))
-            guard let self, self.isAuthenticating else { return }
+            guard !Task.isCancelled, let self, self.isAuthenticating else { return }
             self.stopLocalServer()
             self.authError = "Sign-in timed out. Please try again."
             self.isAuthenticating = false
@@ -120,6 +132,9 @@ final class OAuthService {
     }
 
     private func stopLocalServer() {
+        timeoutTask?.cancel()
+        timeoutTask = nil
+        pendingState = nil
         listener?.cancel()
         listener = nil
     }
@@ -143,26 +158,25 @@ final class OAuthService {
     /// Answer the browser's redirect to the local callback server and
     /// finish the sign-in with the code it carries.
     private func handleRequest(_ data: Data?, on connection: NWConnection) {
-        guard let data, let requestString = String(data: data, encoding: .utf8) else {
-            connection.cancel()
+        let code: String
+        let scope: String
+        switch OAuthCallback.outcome(of: data, path: callbackPath, expectedState: pendingState) {
+        case .ignored:
+            // Not Harvest's redirect for this sign-in. Keep waiting.
+            self.sendResponse(connection: connection, body: "This isn't a sign-in Yield is waiting for. You can close this tab.")
             return
-        }
-
-        // Parse the GET request line for the URL path and query
-        guard let firstLine = requestString.components(separatedBy: "\r\n").first,
-              let urlString = firstLine.components(separatedBy: " ").dropFirst().first,
-              let url = URL(string: "http://localhost\(urlString)"),
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            self.sendResponse(connection: connection, body: "Invalid request.")
-            return
-        }
-
-        let code = components.queryItems?.first(where: { $0.name == "code" })?.value
-        let scope = components.queryItems?.first(where: { $0.name == "scope" })?.value ?? ""
-
-        guard let code else {
+        case .missingCode:
             self.sendResponse(connection: connection, body: "No authorization code received. You can close this tab.")
             return
+        case .failed(let error):
+            self.sendResponse(connection: connection, body: "Sign-in cancelled. You can close this tab.")
+            self.stopLocalServer()
+            self.authError = error == "access_denied" ? "Sign-in was cancelled." : "Sign-in failed: \(error)"
+            self.isAuthenticating = false
+            return
+        case .authorized(let receivedCode, let receivedScope):
+            code = receivedCode
+            scope = receivedScope
         }
 
         // Send success response immediately
@@ -323,11 +337,14 @@ final class OAuthService {
     }
 
     private func parseAndStoreAccountIds(from scope: String) {
-        // Scope format: "harvest:123456 forecast:789012"
+        // Scope format: "harvest:123456 forecast:789012". An app with
+        // access to several accounts gets "harvest:all" / "forecast:all"
+        // (or just "all"), which names no account: skip those, so the
+        // IDs come from `fetchAccountIds` instead.
         let parts = scope.components(separatedBy: " ")
         for part in parts {
             let segments = part.components(separatedBy: ":")
-            guard segments.count == 2 else { continue }
+            guard segments.count == 2, Int(segments[1]) != nil else { continue }
             switch segments[0] {
             case "harvest":
                 UserDefaults.standard.set(segments[1], forKey: DefaultsKey.OAuth.harvestAccountId)

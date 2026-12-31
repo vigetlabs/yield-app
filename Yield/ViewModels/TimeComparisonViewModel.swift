@@ -1437,13 +1437,6 @@ final class TimeComparisonViewModel {
         }
     }
 
-    @MainActor
-    func stopAutoRefresh() {
-        refreshTimer?.invalidate()
-        refreshTimer = nil
-        stopElapsedTimer()
-    }
-
     /// Wipe every piece of view-model state that's tied to a Harvest
     /// account so the UI lands in a clean "not signed in" state and a
     /// subsequent sign-in (potentially with a different account) can't
@@ -1451,7 +1444,12 @@ final class TimeComparisonViewModel {
     /// `OAuthService.signOut()`.
     @MainActor
     func resetForSignOut() {
-        stopAutoRefresh()
+        // The 30s tick keeps running: `startAutoRefresh` is called once,
+        // at launch, so stopping it here would leave the next sign-in
+        // without soft refreshes, meeting prompts or the countdown until
+        // a relaunch. Signed out, a tick is a no-op (`softRefresh` checks
+        // `isConfigured`), as it is when the app launches signed out.
+        stopElapsedTimer()
 
         // UI state
         projectStatuses = []
@@ -3648,7 +3646,10 @@ final class TimeComparisonViewModel {
             // was either freshly fetched above or already matched the cache.
             cachedHarvestUserId = userId
             cachedForecastPersonId = person.id
-            currentWeekStart = weekBounds.start
+            // `currentWeekStart` is left to `applyRefreshedData`, which
+            // compares it with this week's start to reset the budget
+            // notifications on a week rollover. Set here first, that
+            // comparison never saw a change.
             currentRefreshDay = DateHelpers.dateFormatter.string(from: Date())
             cachedWeekEntries = entries
             cachedForecastBookings = bookedByForecastProject
@@ -3948,8 +3949,11 @@ final class TimeComparisonViewModel {
         // manually refreshes — see the bug report about PTO not picking up
         // until the app was quit and relaunched.
         let todayString = DateHelpers.dateFormatter.string(from: Date())
+        // `currentRefreshDay` is what says a hard refresh has filled the
+        // cache. Not `cachedForecastBookings`: that is legitimately empty
+        // in a week with no project bookings (all time off, say), and
+        // reading it as "no cache" made every tick a full refresh.
         guard let userId = cachedHarvestUserId,
-              !cachedForecastBookings.isEmpty,
               currentWeekStart == DateHelpers.currentWeekBounds().start,
               currentRefreshDay == todayString
         else {
@@ -4010,6 +4014,16 @@ final class TimeComparisonViewModel {
             noteFetchSucceeded()
             // Intentionally not updating lastRefreshAt — that tracks hard refreshes
             // only, so menu-open still gets a full refresh after a soft one.
+
+            // Harvest just answered, so a Harvest error left by a failed
+            // hard refresh (one that ran on wake before the network was
+            // up, say) is out of date. Only a hard refresh clears it and
+            // fetches what that one missed, and without this nothing ran
+            // one until the panel was next opened: the menu bar kept its
+            // error icon and the widgets' buttons stayed off.
+            if isHarvestDown {
+                await refresh()
+            }
         } catch {
             noteFetchFailed(error)
             scheduleSoftRefreshBackoff()
