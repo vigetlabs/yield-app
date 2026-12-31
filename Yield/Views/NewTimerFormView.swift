@@ -245,6 +245,18 @@ struct NewTimerFormView: View {
             && enteredHours <= viewModel.timerMoveAvailableHours(move) + 0.0001
     }
 
+    /// Idle-move commit gate: a real destination and an amount the
+    /// source timer can give up. The field starts at the idle stretch
+    /// and can be changed, so it is checked like any other amount. The
+    /// half minute of slack is the field's own rounding: an untouched
+    /// field can show up to that much more than the source holds, and
+    /// `hoursToMove` clamps it.
+    private var canMoveIdle: Bool {
+        guard let move = idleMove else { return false }
+        return canStart && enteredHours > 0
+            && enteredHours <= move.availableHours + 1.0 / 120
+    }
+
     var body: some View {
         // The calendar event picker takes over the form's body
         // entirely while open — MenuBarExtra panels can't host
@@ -505,8 +517,8 @@ struct NewTimerFormView: View {
                             Text("Move Time")
                         }
                         .formCommitButtonStyle()
-                        .disabled(!canLog || duplicateConfirmEntries != nil)
-                        .opacity(canLog && duplicateConfirmEntries == nil ? 1 : 0.5)
+                        .disabled(!canMoveIdle || duplicateConfirmEntries != nil)
+                        .opacity(canMoveIdle && duplicateConfirmEntries == nil ? 1 : 0.5)
                     } else if addsMeetingToSourceTimer {
                         Button {
                             Task { await addMeetingToSourceTimer() }
@@ -1210,11 +1222,13 @@ struct NewTimerFormView: View {
               let projectId = selectedProjectId,
               let taskId = selectedTaskId else { return }
         let notesToSend = notes.isEmpty ? nil : notes
+        let hours = move.hoursToMove(entered: enteredHours)
         onDismiss()
         await viewModel.idleMoveCreateNew(
             move,
             projectId: projectId,
             taskId: taskId,
+            hours: hours,
             notes: notesToSend
         )
     }
@@ -1348,14 +1362,17 @@ struct NewTimerFormView: View {
                     Button {
                         let mostRecent = entries.max(by: { ($0.id) < ($1.id) })
                         guard let move = idleMove, let entryId = mostRecent?.id else { return }
+                        let hours = move.hoursToMove(entered: enteredHours)
                         onDismiss()
                         Task {
-                            await viewModel.idleMoveAddToExisting(move, entryId: entryId)
+                            await viewModel.idleMoveAddToExisting(move, entryId: entryId, hours: hours)
                         }
                     } label: {
                         Text("Add to existing")
                     }
                     .buttonStyle(.greenOutlined)
+                    .disabled(!canMoveIdle)
+                    .opacity(canMoveIdle ? 1 : 0.5)
 
                     Button {
                         Task { await commitIdleMove() }
@@ -1363,6 +1380,8 @@ struct NewTimerFormView: View {
                         Text("New entry")
                     }
                     .buttonStyle(.yieldBordered)
+                    .disabled(!canMoveIdle)
+                    .opacity(canMoveIdle ? 1 : 0.5)
                 } else {
                     // Resume the most recent entry — only when no timer is already running
                     if !hasRunning {

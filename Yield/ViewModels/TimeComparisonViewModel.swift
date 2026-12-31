@@ -328,6 +328,29 @@ final class TimeComparisonViewModel {
         let sourceAdjustedHours: Double
         let idleHours: Double
         let sourceProjectName: String
+
+        /// The most that can be moved: everything on the source, the
+        /// idle stretch and the time before it.
+        var availableHours: Double { sourceAdjustedHours + idleHours }
+
+        /// What the source is left with once `moved` hours have gone
+        /// to the destination. The form starts at the idle amount, which
+        /// leaves `sourceAdjustedHours`; moving less keeps the rest of
+        /// the idle stretch on the source, and moving more takes from
+        /// the time before it.
+        func sourceHours(afterMoving moved: Double) -> Double {
+            max(0, availableHours - moved)
+        }
+
+        /// The amount to move for what the form's time field holds. The
+        /// field shows the idle stretch rounded to the minute, so left
+        /// as it was it means the exact stretch, not the rounded one.
+        func hoursToMove(entered: Double) -> Double {
+            let (h, m) = idleHours.roundedHM
+            let shown = Double(h) + Double(m) / 60
+            if abs(entered - shown) < 0.0001 { return idleHours }
+            return min(max(0, entered), availableHours)
+        }
     }
 
     private(set) var pendingIdleMove: PendingIdleMove? = nil
@@ -1816,14 +1839,15 @@ final class TimeComparisonViewModel {
         pendingIdleMove = nil
     }
 
-    /// Add the pending idle hours to an existing time entry, then
-    /// subtract them from the source. Destination-first so a cancel or
+    /// Add `hours` (the form's amount, the idle stretch unless the user
+    /// changed it) to an existing time entry, then subtract them from
+    /// the source. Destination-first so a cancel or
     /// network failure leaves the user with extra time on the source
     /// (visible and easy to fix) rather than missing time. Takes the
     /// move struct explicitly so the form can dismiss (which clears
     /// `pendingIdleMove`) before invoking this.
     @MainActor
-    func idleMoveAddToExisting(_ move: PendingIdleMove, entryId: Int) async {
+    func idleMoveAddToExisting(_ move: PendingIdleMove, entryId: Int, hours: Double) async {
         guard let (harvestService, _) = makeServices() else { return }
 
         do {
@@ -1832,14 +1856,14 @@ final class TimeComparisonViewModel {
                 .flatMap { $0.timeEntries }
                 .first(where: { $0.id == entryId })
             let baseHours = target?.hours ?? 0
-            let newHours = baseHours + move.idleHours
+            let newHours = baseHours + hours
 
             _ = try await harvestService.updateTimeEntry(entryId: entryId, hours: newHours, notes: nil)
 
             do {
                 _ = try await harvestService.updateTimeEntry(
                     entryId: move.sourceEntryId,
-                    hours: move.sourceAdjustedHours,
+                    hours: move.sourceHours(afterMoving: hours),
                     notes: nil
                 )
             } catch {
@@ -1852,18 +1876,19 @@ final class TimeComparisonViewModel {
         }
     }
 
-    /// Create a brand-new time entry for the pending idle hours, then
-    /// subtract from the source. Always today (idle moves are
+    /// Create a brand-new time entry for `hours` (the form's amount, the
+    /// idle stretch unless the user changed it), then subtract them from
+    /// the source. Always today (idle moves are
     /// constrained to the current day).
     @MainActor
-    func idleMoveCreateNew(_ move: PendingIdleMove, projectId: Int, taskId: Int, notes: String?) async {
+    func idleMoveCreateNew(_ move: PendingIdleMove, projectId: Int, taskId: Int, hours: Double, notes: String?) async {
         guard let (harvestService, _) = makeServices() else { return }
 
         do {
             _ = try await harvestService.createTimeEntry(
                 projectId: projectId,
                 taskId: taskId,
-                hours: move.idleHours,
+                hours: hours,
                 notes: notes,
                 spentDate: nil
             )
@@ -1871,7 +1896,7 @@ final class TimeComparisonViewModel {
             do {
                 _ = try await harvestService.updateTimeEntry(
                     entryId: move.sourceEntryId,
-                    hours: move.sourceAdjustedHours,
+                    hours: move.sourceHours(afterMoving: hours),
                     notes: nil
                 )
             } catch {
