@@ -71,3 +71,21 @@ enum OAuthCallback {
         return .authorized(code: code, scope: scope)
     }
 }
+
+/// Reading a token endpoint's refusal.
+enum OAuthTokenRefusal {
+    /// True when the response says the grant itself is no good: for a
+    /// refresh, the refresh token was revoked or has expired, and no
+    /// retry will change that (RFC 6749 §5.2: HTTP 400 with
+    /// `"error": "invalid_grant"`; some servers answer 401). Any other
+    /// failure (a 5xx, a malformed request, no network) says nothing
+    /// about the token and must not sign anyone out.
+    static func isInvalidGrant(status: Int, body: Data) -> Bool {
+        if status == 401 { return true }
+        guard status == 400,
+              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let error = json["error"] as? String
+        else { return false }
+        return error == "invalid_grant"
+    }
+}

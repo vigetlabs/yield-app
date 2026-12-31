@@ -3720,6 +3720,8 @@ final class TimeComparisonViewModel {
 
         isLoading = false
 
+        if endSessionIfSignedOut() { return }
+
         // If the user is viewing a non-current week, refetch that week
         // now — `refresh()` only repopulates current-week state, so
         // without this the viewed snapshot would stay stale (or, on a
@@ -4062,9 +4064,23 @@ final class TimeComparisonViewModel {
                 await refresh()
             }
         } catch {
+            if endSessionIfSignedOut() { return }
             noteFetchFailed(error)
             scheduleSoftRefreshBackoff()
         }
+    }
+
+    /// A fetch can end the sign-in: when Harvest refuses the refresh
+    /// token, `OAuthService` signs out. The fetch that was in flight then
+    /// fails and leaves its error behind, on top of the account's old
+    /// figures. Clear all of it, as a manual sign-out does, so the panel
+    /// shows the sign-in prompt and the menu bar no error.
+    @MainActor
+    @discardableResult
+    private func endSessionIfSignedOut() -> Bool {
+        guard !isConfigured else { return false }
+        resetForSignOut()
+        return true
     }
 
     /// The week's entries after a soft refresh: the cached week with

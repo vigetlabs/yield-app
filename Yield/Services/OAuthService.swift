@@ -278,13 +278,35 @@ final class OAuthService {
                 "refresh_token": refreshToken,
             ]
 
-            let tokenResponse = try await postTokenRequest(body: body)
+            let tokenResponse: OAuthTokenResponse
+            do {
+                tokenResponse = try await postTokenRequest(body: body)
+            } catch APIError.unauthorized {
+                sessionExpired()
+                throw APIError.unauthorized
+            }
             try storeTokens(tokenResponse)
             return tokenResponse.accessToken
         }
 
         refreshTask = task
         return try await task.value
+    }
+
+    /// Harvest refused the refresh token: it was revoked, or it expired.
+    /// Nothing can renew the sign-in now, so end it. Left in place, the
+    /// app kept looking signed in while every refresh failed quietly and
+    /// the panel went on showing old figures.
+    private func sessionExpired() {
+        signOut()
+        authError = "Your Harvest sign-in has expired. Sign in again."
+        LogStore.shared.log("Harvest refused the refresh token; signed out.", category: .warning)
+        // After the failing request has unwound. A refresh that was in
+        // flight resets again itself once it sees the sign-in is gone
+        // (`TimeComparisonViewModel.endSessionIfSignedOut`).
+        Task { @MainActor in
+            AppState.shared.viewModel.resetForSignOut()
+        }
     }
 
     private func exchangeCodeForToken(code: String) async throws {
@@ -317,7 +339,7 @@ final class OAuthService {
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
-            if httpResponse.statusCode == 401 {
+            if OAuthTokenRefusal.isInvalidGrant(status: httpResponse.statusCode, body: data) {
                 throw APIError.unauthorized
             }
             throw APIError.serverError(httpResponse.statusCode)

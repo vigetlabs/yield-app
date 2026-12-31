@@ -580,6 +580,14 @@ struct MenuBarContentView: View {
                 AppState.shared.oAuthService.startOAuthFlow()
             }
             .buttonStyle(.greenOutlined)
+            // Why the sign-in ended, when it wasn't the user's doing
+            // (an expired session), or why the last attempt failed.
+            if let error = AppState.shared.oAuthService.authError {
+                Text(error)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Self.errorColor)
+                    .font(YieldFonts.label(11))
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)

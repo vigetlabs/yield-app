@@ -309,7 +309,19 @@ final class GoogleAuthService {
                 "refresh_token": refreshToken,
             ]
 
-            let tokenResponse = try await postTokenRequest(body: body)
+            let tokenResponse: GoogleTokenResponse
+            do {
+                tokenResponse = try await postTokenRequest(body: body)
+            } catch APIError.unauthorized {
+                // Google refused the refresh token (`invalid_grant`):
+                // access was revoked, or the token expired. Nothing can
+                // renew it, so disconnect and say so, where before the
+                // card went on showing the calendar as connected.
+                signOut()
+                authError = "Google Calendar was disconnected. Connect it again."
+                LogStore.shared.log("Google refused the refresh token; disconnected.", category: .warning)
+                throw APIError.unauthorized
+            }
             try storeTokens(tokenResponse, fallbackRefreshToken: refreshToken)
             return tokenResponse.accessToken
         }
@@ -363,7 +375,7 @@ final class GoogleAuthService {
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
-            if httpResponse.statusCode == 401 {
+            if OAuthTokenRefusal.isInvalidGrant(status: httpResponse.statusCode, body: data) {
                 throw APIError.unauthorized
             }
             throw APIError.serverError(httpResponse.statusCode)
