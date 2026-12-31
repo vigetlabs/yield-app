@@ -5,6 +5,12 @@ enum KeychainHelper {
     private static let service = "com.yield.auth"
     private static let lock = NSLock()
     private static var cache: [String: String] = [:]
+    /// Keys both keychains have said hold nothing. `load` is called
+    /// from view bodies (through the view model's `authMode`), and
+    /// without this a signed-out launch asked the keychain, on the main
+    /// thread, every time one ran. Only "no such item" is remembered:
+    /// a read that failed (the keychain locked, say) is asked again.
+    private static var knownMissing: Set<String> = []
 
     static func save(key: String, value: String) throws {
         guard let data = value.data(using: .utf8) else { return }
@@ -32,19 +38,23 @@ enum KeychainHelper {
 
         lock.lock()
         cache[key] = value
+        knownMissing.remove(key)
         lock.unlock()
     }
 
     static func load(key: String) -> String? {
         lock.lock()
         let cached = cache[key]
+        let missing = knownMissing.contains(key)
         lock.unlock()
         if let cached {
             return cached
         }
+        if missing { return nil }
 
         // Try Data Protection Keychain first
-        if let value = loadFromKeychain(key: key, dataProtection: true) {
+        let modern = loadFromKeychain(key: key, dataProtection: true)
+        if let value = modern.value {
             lock.lock()
             cache[key] = value
             lock.unlock()
@@ -52,19 +62,28 @@ enum KeychainHelper {
         }
 
         // Fall back to legacy keychain
-        if let value = loadFromKeychain(key: key, dataProtection: false) {
+        let legacy = loadFromKeychain(key: key, dataProtection: false)
+        if let value = legacy.value {
             lock.lock()
             cache[key] = value
             lock.unlock()
             return value
         }
 
+        if modern.status == errSecItemNotFound, legacy.status == errSecItemNotFound {
+            lock.lock()
+            knownMissing.insert(key)
+            lock.unlock()
+        }
         return nil
     }
 
     static func delete(key: String) {
         lock.lock()
         cache.removeValue(forKey: key)
+        // Not marked missing: a delete can fail, and the next load
+        // should find out from the keychain.
+        knownMissing.remove(key)
         lock.unlock()
         deleteFromKeychain(key: key, dataProtection: true)
         deleteFromKeychain(key: key, dataProtection: false)
@@ -91,7 +110,7 @@ enum KeychainHelper {
         return SecItemAdd(query as CFDictionary, nil)
     }
 
-    private static func loadFromKeychain(key: String, dataProtection: Bool) -> String? {
+    private static func loadFromKeychain(key: String, dataProtection: Bool) -> (value: String?, status: OSStatus) {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -109,9 +128,9 @@ enum KeychainHelper {
         guard status == errSecSuccess,
               let data = result as? Data,
               let string = String(data: data, encoding: .utf8) else {
-            return nil
+            return (nil, status)
         }
-        return string
+        return (string, status)
     }
 
     private static func deleteFromKeychain(key: String, dataProtection: Bool) {

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-struct TimeEntryInfo: Identifiable {
+struct TimeEntryInfo: Identifiable, Equatable {
     let id: Int
     let harvestProjectId: Int
     let taskId: Int
@@ -22,7 +22,7 @@ struct TimeEntryInfo: Identifiable {
     var isLocked: Bool = false
 }
 
-struct ProjectStatus: Identifiable {
+struct ProjectStatus: Identifiable, Equatable {
     let id: String
     let clientName: String?
     let projectName: String
@@ -70,8 +70,6 @@ struct ProjectStatus: Identifiable {
         case prospective
         case unassigned
     }
-
-    var delta: Double { loggedHours - bookedHours }
 
     enum Status {
         case onTrack

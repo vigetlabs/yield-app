@@ -13,7 +13,6 @@ struct TimerBannerView: View {
     /// Opens the new-timer form: the play button on System's idle bar.
     var onStartTimer: (() -> Void)? = nil
 
-    @State private var colonOn: Bool = true
     /// Measured at first layout via `onGeometryChange`; the initial
     /// value is just a stale-until-measured estimate.
     @State private var contentHeight: CGFloat = 74
@@ -468,32 +467,18 @@ struct TimerBannerView: View {
     /// The formerly-right-click-only actions become one-click and
     /// discoverable.
     private var actionRevealZone: some View {
-        ZStack(alignment: .trailing) {
-            Image(systemName: "ellipsis")
-                .font(YieldFonts.system(size: 11, weight: .semibold))
-                .foregroundStyle(YieldColors.textSecondary)
-                .frame(width: YieldDimensions.sized(22), height: YieldDimensions.sized(22))
-                .opacity(showPeekIcon ? 1 : 0)
-
-            overflowActionsBar
-                .fixedSize()
-                .opacity(isActionZoneHovered ? 1 : 0)
-        }
-        .frame(width: actionZoneWidth, alignment: .trailing)
-        .clipped()
         // Gap between the timer text and the zone, only while the zone
         // has width — collapsed, the timer sits at its usual 12pt from
         // the pause button with no phantom inset.
-        .padding(.leading, actionZoneWidth > 0 ? 8 : 0)
-        // Full-height hit area so the cursor doesn't drop out of the
-        // zone when it strays above or below the icons.
-        .frame(maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            withAnimation(YieldMotion.layout(.easeInOut(duration: 0.1))) {
-                isActionZoneHovered = hovering
-            }
+        HoverRevealZone(
+            showsPeek: showPeekIcon,
+            isZoneHovered: isActionZoneHovered,
+            width: actionZoneWidth,
+            leadingGap: actionZoneWidth > 0 ? 8 : 0
+        ) {
+            overflowActionsBar
         }
+        .hoverRevealTracking($isActionZoneHovered)
     }
 
     /// Reveal-zone width staging, mirroring the project rows:
@@ -503,7 +488,7 @@ struct TimerBannerView: View {
     private var actionZoneWidth: CGFloat {
         guard hasTimer else { return 0 }
         // The slot follows the text size, as the buttons in it do.
-        let slot = YieldDimensions.sized(22)
+        let slot = HoverReveal.slot
         if isActionZoneHovered { return 3 * slot + 2 * 4 + 4 }
         if isHovered { return slot }
         return 0
@@ -568,8 +553,7 @@ struct TimerBannerView: View {
             // Hours written the way the rest of the panel does ("1:10");
             // a leading zero made it read as minutes:seconds.
             Text(String(format: "%d", h))
-            Text(":")
-                .opacity(isActive && !colonOn ? 0.0 : 1.0)
+            BlinkingColon(blinks: hasTimer && isActive)
             Text(String(format: "%02d", m))
         }
         .font(font)
@@ -579,28 +563,6 @@ struct TimerBannerView: View {
         // time of day, and the blinking colon as a separate element.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\((Double(totalMinutes) / 60).spokenDuration) \(isActive ? "elapsed" : "logged, paused")")
-        // Only spin a per-second blink loop when we actually need one
-        // (timer set + running). The banner is rendered even when no
-        // timer is set so its height can be measured for the
-        // strip-to-banner animation — that previously meant a
-        // Timer.publish subscription firing 60×/min for no visible
-        // change. `.task(id:)` cancels and respawns when the gating
-        // expression flips, so the loop is alive exactly when needed.
-        .task(id: hasTimer && isActive) {
-            guard hasTimer && isActive else {
-                // Make the colon steady-on when the blink loop isn't
-                // running (paused, or no timer at all).
-                if !colonOn { colonOn = true }
-                return
-            }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { break }
-                // The closed panel stays alive: don't blink unseen.
-                guard PanelUpdateGate.isAnyWindowVisible() else { continue }
-                colonOn.toggle()
-            }
-        }
     }
 
     /// The figure, from the view model's running clock — the same one
@@ -614,5 +576,39 @@ struct TimerBannerView: View {
     private var totalSeconds: Int {
         let hours = baseHours + (isActive && viewModel.trackingEntry != nil ? viewModel.elapsedOffset : 0)
         return max(0, Int((hours * 3600).rounded()))
+    }
+}
+
+/// The timer's ":" — flashing while the timer runs, as the menu bar
+/// clock's "Flash the time separators" does: 1s visible, 1s hidden,
+/// hard on/off (no fade).
+///
+/// Its own view so the flash re-runs only this. The state used to sit
+/// on the banner, whose whole body then ran every second.
+private struct BlinkingColon: View {
+    /// False while paused or with no timer: the colon stays on.
+    let blinks: Bool
+    @State private var isOn = true
+
+    var body: some View {
+        Text(":")
+            .opacity(blinks && !isOn ? 0 : 1)
+            // The banner is rendered even with no timer (its height is
+            // measured for the strip-to-banner animation), so the loop
+            // only runs while there is something to flash. `.task(id:)`
+            // cancels and respawns it when that flips.
+            .task(id: blinks) {
+                guard blinks else {
+                    if !isOn { isOn = true }
+                    return
+                }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    if Task.isCancelled { break }
+                    // The closed panel stays alive: don't blink unseen.
+                    guard PanelUpdateGate.isAnyWindowVisible() else { continue }
+                    isOn.toggle()
+                }
+            }
     }
 }

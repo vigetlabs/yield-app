@@ -29,6 +29,8 @@ xcodegen generate
 
 The folders, and the files worth knowing first. Each folder holds more than is named here; list it before assuming something doesn't exist.
 
+The view model and the new-timer form are each one type split across files as extensions. A stored property has to stay in the type's main file, and anything an extension file uses from another file can't be `private`; keep `private` on whatever is only used inside its own file.
+
 ```
 Yield/
 ├── YieldApp.swift        # @main, AppState (the shared view model and services), AppDelegate
@@ -41,7 +43,8 @@ Yield/
 │   ├── HarvestService.swift, ForecastService.swift, GoogleCalendarService.swift
 │   ├── OAuthService.swift        # Harvest sign-in (OAuth, loopback callback) and token refresh
 │   ├── GoogleAuthService.swift   # Google Calendar sign-in (OAuth + PKCE)
-│   ├── OAuthCallback.swift       # what both sign-ins share: loopback listener, state check
+│   ├── OAuthCallback.swift       # what both sign-ins share: the loopback server
+│   │                             # (OAuthLoopbackServer) and the path and state checks
 │   ├── KeychainHelper.swift      # where tokens live
 │   ├── PanelUpdateGate.swift     # holds view updates while no window is visible
 │   ├── WidgetPublisher.swift, NotchbarBridge.swift   # the readout, outside the panel
@@ -51,19 +54,28 @@ Yield/
 │   └── DateHelpers.swift, LogStore.swift, NetworkMonitor.swift, HarvestStatusService.swift, ...
 ├── Theme/                # YieldTheme.swift (themes, fonts, contrast, text size, motion stores),
 │                         # DesignTokens.swift (colours, dimensions), YieldButtonStyles.swift
-├── ViewModels/
-│   └── TimeComparisonViewModel.swift   # nearly all the logic: fetch, merge, refresh loop, timer
-│                                       # actions, idle and timer moves, meeting prompts
+├── ViewModels/                   # one class, TimeComparisonViewModel, in six files:
+│   ├── TimeComparisonViewModel.swift   # all its state and types, labels, week navigation
+│   ├── ...+Refresh.swift               # soft and full refresh, other weeks, backoff
+│   ├── ...+WeekData.swift              # Harvest + Forecast → what the panel shows (pure statics,
+│   │                                   # and applyRefreshedData, which publishes them)
+│   ├── ...+TimerActions.swift          # start, log, edit, delete, pause, resume, stop
+│   ├── ...+MovingTime.swift            # idle detection and alert, moving time between entries
+│   └── ...+Meetings.swift              # calendar cache, meeting prompts, post-meeting reminder
 └── Views/
     ├── MenuBarContentView.swift   # the panel: which of list / form / settings / idle alert shows
     ├── MenuBarSubviews/           # header, footer, week-day bar, schedule strip, prompt bars
-    ├── ProjectRowView.swift, ProjectRowHeader.swift, TimerBannerView.swift
-    ├── NewTimerFormView.swift     # new timer, edit entry, idle move, timer move (one form)
+    ├── ProjectRowView.swift, ProjectRowHeader.swift, TaskEntryRowView.swift,
+    │   ProgressBarViews.swift, TimerBannerView.swift
+    ├── HoverRevealZone.swift      # the rows' and banner's hover-to-reveal actions, written once
+    ├── NewTimerFormView.swift     # new timer, edit entry, idle move, timer move (one form), with
+    │                              # +Pickers, +Actions and +Banners beside it; TimeInputView.swift
     ├── CalendarEventPickerView.swift
     ├── SettingsView.swift, SettingsCards/   # Account, Display, Tracking, Calendar, ...
     └── MenuPopupWindow.swift, NewTimerWindow.swift, IdleAlertWindow.swift   # windows of our own
 Shared/                   # compiled into the app and the widget: WidgetSnapshot, WidgetCommand,
-                          # WidgetViews, DurationFormatting, RunningClock, StatusMark, BudgetTone
+                          # WidgetViews (+ WidgetParts, WidgetCharts, WidgetControls),
+                          # DurationFormatting, RunningClock, StatusMark, BudgetTone
 YieldWidget/              # the WidgetKit extension's entry point and timeline provider
 YieldTests/
 scripts/                  # release.sh, install-local.sh, run-widget-dev.sh

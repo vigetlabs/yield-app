@@ -111,92 +111,34 @@ final class GoogleAuthService {
 
     // MARK: - Local HTTP Server for OAuth Callback
 
-    private var listener: NWListener?
-    private var timeoutTask: Task<Void, Never>?
+    private let server = OAuthLoopbackServer()
 
     private func startLocalServer(onReady: @escaping () -> Void) {
         stopLocalServer()
-
-        do {
-            let params = OAuthCallback.loopbackParameters()
-            guard let port = NWEndpoint.Port(rawValue: callbackPort) else {
-                authError = "Invalid OAuth callback port"
-                isAuthenticating = false
-                return
+        server.start(port: callbackPort) { [weak self] event in
+            guard let self else { return }
+            switch event {
+            case .ready:
+                onReady()
+            case .request(let data, let connection):
+                self.handleRequest(data, on: connection)
+            case .failed(let message):
+                self.authError = message
+                self.isAuthenticating = false
+                self.stopLocalServer()
+            case .timedOut:
+                // A no-op if the sign-in completed first.
+                guard self.isAuthenticating else { return }
+                self.stopLocalServer()
+                self.authError = "Sign-in timed out. Please try again."
+                self.isAuthenticating = false
             }
-            listener = try NWListener(using: params, on: port)
-        } catch {
-            // The listener couldn't be created at all. A port already
-            // in use (a Harvest sign-in still listening, say) does not
-            // land here: the port is bound at `start`, so that arrives
-            // as `.failed` in the state handler below, with the
-            // system's "Address already in use".
-            authError = "Sign-in server is busy. If you started another sign-in, finish it first."
-            isAuthenticating = false
-            return
-        }
-
-        listener?.newConnectionHandler = { [weak self] connection in
-            MainActor.assumeIsolated {
-                self?.handleConnection(connection)
-            }
-        }
-
-        var didCallReady = false
-        listener?.stateUpdateHandler = { [weak self] state in
-            MainActor.assumeIsolated {
-                switch state {
-                case .ready:
-                    if !didCallReady {
-                        didCallReady = true
-                        onReady()
-                    }
-                case .failed(let error):
-                    self?.authError = "OAuth server failed: \(error.localizedDescription)"
-                    self?.isAuthenticating = false
-                    self?.stopLocalServer()
-                default:
-                    break
-                }
-            }
-        }
-        listener?.start(queue: .main)
-
-        // Timeout after 2 minutes. Cancelled when the server stops, so
-        // an abandoned attempt's timeout can't end a later one. The
-        // `isAuthenticating` guard makes it a no-op if auth completed
-        // first.
-        timeoutTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(120))
-            guard !Task.isCancelled, let self, self.isAuthenticating else { return }
-            self.stopLocalServer()
-            self.authError = "Sign-in timed out. Please try again."
-            self.isAuthenticating = false
         }
     }
 
     private func stopLocalServer() {
-        timeoutTask?.cancel()
-        timeoutTask = nil
         pendingState = nil
-        listener?.cancel()
-        listener = nil
-    }
-
-    private func handleConnection(_ connection: NWConnection) {
-        connection.start(queue: .main)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, _ in
-            // The connection was started on the main queue, so this
-            // handler is already on the main actor — say so, rather
-            // than hop to it and reorder the reply.
-            MainActor.assumeIsolated {
-                guard let self else {
-                    connection.cancel()
-                    return
-                }
-                self.handleRequest(data, on: connection)
-            }
-        }
+        server.stop()
     }
 
     /// Answer the browser's redirect to the local callback server and
@@ -239,22 +181,7 @@ final class GoogleAuthService {
     }
 
     private func sendResponse(connection: NWConnection, body: String) {
-        let html = """
-        <html><body style="font-family: -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0;">
-        <p style="font-size: 18px; color: #333;">\(body)</p>
-        </body></html>
-        """
-        let response = """
-        HTTP/1.1 200 OK\r\n\
-        Content-Type: text/html\r\n\
-        Content-Length: \(html.utf8.count)\r\n\
-        Connection: close\r\n\
-        \r\n\
-        \(html)
-        """
-        connection.send(content: response.data(using: .utf8), completion: .contentProcessed { _ in
-            connection.cancel()
-        })
+        OAuthLoopbackServer.respond(on: connection, body: body)
     }
 
     // MARK: - Token Management

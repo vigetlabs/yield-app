@@ -89,3 +89,116 @@ enum OAuthTokenRefusal {
         return error == "invalid_grant"
     }
 }
+
+/// The local server a sign-in's redirect lands on: a loopback-only
+/// listener that hands each request to the sign-in and gives up after
+/// two minutes. Both sign-ins had their own copy of this.
+@MainActor
+final class OAuthLoopbackServer {
+    enum Event {
+        /// Listening: the browser can be opened.
+        case ready
+        /// A request arrived. Answer it with `respond(on:body:)`.
+        case request(Data?, NWConnection)
+        /// The server couldn't start or stopped working; the message is
+        /// for the user.
+        case failed(String)
+        /// Nothing completed the sign-in in time.
+        case timedOut
+    }
+
+    private var listener: NWListener?
+    private var timeoutTask: Task<Void, Never>?
+
+    /// Start listening on `port`. Stops whatever this server was doing.
+    func start(port: UInt16, timeout: Duration = .seconds(120), onEvent: @escaping @MainActor (Event) -> Void) {
+        stop()
+
+        let listener: NWListener
+        do {
+            guard let port = NWEndpoint.Port(rawValue: port) else {
+                onEvent(.failed("Invalid OAuth callback port"))
+                return
+            }
+            listener = try NWListener(using: OAuthCallback.loopbackParameters(), on: port)
+        } catch {
+            onEvent(.failed("Failed to start local OAuth server: \(error.localizedDescription)"))
+            return
+        }
+        self.listener = listener
+
+        listener.newConnectionHandler = { connection in
+            MainActor.assumeIsolated {
+                connection.start(queue: .main)
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
+                    // The connection was started on the main queue, so
+                    // this handler is already on the main actor — say
+                    // so, rather than hop to it and reorder the reply.
+                    MainActor.assumeIsolated {
+                        onEvent(.request(data, connection))
+                    }
+                }
+            }
+        }
+
+        var didCallReady = false
+        listener.stateUpdateHandler = { state in
+            MainActor.assumeIsolated {
+                switch state {
+                case .ready:
+                    if !didCallReady {
+                        didCallReady = true
+                        onEvent(.ready)
+                    }
+                case .failed(let error):
+                    // The port is bound at `start`, so one already in
+                    // use (the other sign-in still waiting) arrives
+                    // here, not as a throw from `NWListener.init`.
+                    if case .posix(.EADDRINUSE) = error {
+                        onEvent(.failed("Sign-in server is busy. If you started another sign-in, finish it first."))
+                    } else {
+                        onEvent(.failed("OAuth server failed: \(error.localizedDescription)"))
+                    }
+                default:
+                    break
+                }
+            }
+        }
+        listener.start(queue: .main)
+
+        // Cancelled when the server stops, so an abandoned attempt's
+        // timeout can't end a later one.
+        timeoutTask = Task { @MainActor in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled else { return }
+            onEvent(.timedOut)
+        }
+    }
+
+    func stop() {
+        timeoutTask?.cancel()
+        timeoutTask = nil
+        listener?.cancel()
+        listener = nil
+    }
+
+    /// Answer a request with a small page saying `body`, and close.
+    static func respond(on connection: NWConnection, body: String) {
+        let html = """
+        <html><body style="font-family: -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0;">
+        <p style="font-size: 18px; color: #333;">\(body)</p>
+        </body></html>
+        """
+        let response = """
+        HTTP/1.1 200 OK\r\n\
+        Content-Type: text/html\r\n\
+        Content-Length: \(html.utf8.count)\r\n\
+        Connection: close\r\n\
+        \r\n\
+        \(html)
+        """
+        connection.send(content: response.data(using: .utf8), completion: .contentProcessed { _ in
+            connection.cancel()
+        })
+    }
+}

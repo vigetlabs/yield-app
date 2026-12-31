@@ -222,9 +222,37 @@ private struct NativePopUpButton: NSViewRepresentable {
         // Fonts are themed; a theme change re-runs update, so re-apply
         // here rather than only at creation.
         popup.font = YieldFonts.nsTitle(12)
+        popup.isEnabled = !isDisabled
+        popup.setAccessibilityLabel(label)
+
+        // The menu is rebuilt only when what it shows has changed. This
+        // runs on every pass of the form's body, which is every
+        // keystroke in the notes and time fields, and it used to throw
+        // away and rebuild every item (attributed titles and symbol
+        // images included) each time.
+        let content = MenuContent(
+            items: items.map { MenuContent.Item(id: $0.id, title: $0.title) },
+            groups: groups?.map { group in
+                MenuContent.Group(label: group.label, items: group.items.map { .init(id: $0.id, title: $0.title) })
+            },
+            richGroups: richGroups?.map { group in
+                MenuContent.RichGroup(label: group.label, ids: group.items.map(\.id), titles: group.items.map(\.attributedTitle))
+            },
+            placeholder: placeholder,
+            placeholderSymbol: placeholderSymbol,
+            favoritedIds: favoritedIds,
+            showsItemSeparators: showsItemSeparators,
+            menuFont: YieldFonts.nsTitle(12),
+            headerFont: YieldFonts.nsLabel(10, weight: .semibold),
+            kitStyle: ThemeStore.shared.theme.usesKitStyle
+        )
+        guard content != context.coordinator.builtContent else {
+            select(in: popup)
+            return
+        }
+        context.coordinator.builtContent = content
 
         popup.removeAllItems()
-        popup.isEnabled = !isDisabled
 
         // Respect our manual `isEnabled = false` on group-header items. Without this,
         // NSMenu re-enables items via target/action validation and client headers
@@ -305,18 +333,38 @@ private struct NativePopUpButton: NSViewRepresentable {
             symbol: placeholderSymbol.map { ($0, "") }
         )
 
-        // Select the right item
+        select(in: popup)
+    }
+
+    /// Show `selectedId` as the popup's selection (the placeholder when
+    /// there is none).
+    private func select(in popup: NSPopUpButton) {
         if let selectedId {
             let index = popup.indexOfItem(withTag: selectedId)
-            if index >= 0 {
+            if index >= 0, popup.indexOfSelectedItem != index {
                 popup.selectItem(at: index)
             }
-        } else {
+        } else if popup.indexOfSelectedItem != 0 {
             popup.selectItem(at: 0)
         }
+    }
 
-        // Update accessibility label
-        popup.setAccessibilityLabel(label)
+    /// Everything the menu's items are built from, to tell whether a
+    /// built menu is still right.
+    struct MenuContent: Equatable {
+        struct Item: Equatable { let id: Int; let title: String }
+        struct Group: Equatable { let label: String?; let items: [Item] }
+        struct RichGroup: Equatable { let label: String?; let ids: [Int]; let titles: [NSAttributedString] }
+        let items: [Item]
+        let groups: [Group]?
+        let richGroups: [RichGroup]?
+        let placeholder: String
+        let placeholderSymbol: String?
+        let favoritedIds: Set<Int>
+        let showsItemSeparators: Bool
+        let menuFont: NSFont
+        let headerFont: NSFont
+        let kitStyle: Bool
     }
 
     /// Container view that forwards clicks in its padding strips to the embedded
@@ -342,6 +390,7 @@ private struct NativePopUpButton: NSViewRepresentable {
     class Coordinator {
         var onSelect: (Int) -> Void
         weak var popup: NSPopUpButton?
+        var builtContent: MenuContent?
 
         init(onSelect: @escaping (Int) -> Void) {
             self.onSelect = onSelect
